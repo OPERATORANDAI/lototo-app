@@ -7,14 +7,13 @@
 // issue, and a project that fails validation produces no isolation list at all.
 import { buildGraph } from './graph.js';
 import { ERROR, INFO, WARNING, hasErrors, issue, sortIssues } from './issues.js';
-import { ATTACHMENT_COLLECTIONS, NODE_COLLECTIONS, itemsOf } from './model.js';
+import { ATTACHMENT_COLLECTIONS, HEADER_DESTINATIONS, NODE_COLLECTIONS, itemsOf } from './model.js';
 import { compareStrings } from './order.js';
 import { validateProject } from './validate.js';
 import { canIsolate, isFailOpenActuated, splitsSections } from './valve-rules.js';
 
 // Equipment that cannot exist without an energy supply (CLAUDE.md decision 4).
 const ENERGY_REQUIRED_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator', 'electric-heater']);
-const HEADER_DESTINATIONS = new Set(['closed-drain', 'flare']);
 const DRAWING_FIELDS = ['id', 'number', 'title', 'revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn'];
 
 // Each section needs a drain and a vent (CLAUDE.md decisions 3 and 7). An open end to
@@ -316,6 +315,8 @@ function buildSections(project, graph, walk, targetId, feeding, issues) {
   const sectionOfAttachment = (a) =>
     sectionIndex.get(graph.hasNode(a.attachedTo) ? memberOf(a.attachedTo, a.side) : a.attachedTo);
 
+  const headerDrains = sections.map(() => []);
+  const atmosphericVents = sections.map(() => 0);
   for (const collection of ['drains', 'vents']) {
     for (const point of itemsOf(project, collection)) {
       const i = sectionOfAttachment(point);
@@ -323,17 +324,24 @@ function buildSections(project, graph, walk, targetId, feeding, issues) {
       sections[i][collection].push(point.id);
       if (HEADER_DESTINATIONS.has(point.destination)) {
         issues.push(issue(WARNING, 'W_BACKFLOW_FROM_HEADER', [point.id], { destination: point.destination }));
+        if (collection === 'drains') headerDrains[i].push(point.id);
       }
+      if (collection === 'vents' && point.destination === 'atmosphere') atmosphericVents[i] += 1;
     }
   }
   for (const { terminal, line } of walk.terminalHits) {
     if (graph.node(terminal).item.kind === 'atmosphere') sections[sectionIndex.get(line)].openEnds.push(terminal);
   }
-  for (const section of sections) {
+  sections.forEach((section, i) => {
     section.drains.sort(compareStrings);
     section.vents.sort(compareStrings);
     section.openEnds = sorted(new Set(section.openEnds));
-  }
+    // A drain to a closed header is closed again after draining; the section must then stay
+    // monitored through a vent to atmosphere (CLAUDE.md decision 10). An override does not count.
+    if (headerDrains[i].length > 0 && atmosphericVents[i] === 0 && section.openEnds.length === 0) {
+      issues.push(issue(ERROR, 'E_NO_ATMOSPHERIC_VENT', section.members, { drains: sorted(headerDrains[i]) }));
+    }
+  });
   const instruments = sorted(
     itemsOf(project, 'instruments').filter((a) => sectionOfAttachment(a) !== undefined).map((a) => a.id),
   );

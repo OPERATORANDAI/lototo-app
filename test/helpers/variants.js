@@ -780,6 +780,51 @@ export const VARIANTS = [
     },
   },
   {
+    id: 'M40', description: 'drain to closed header in a section whose vent goes to flare: no vent to atmosphere', target: 'P-101',
+    apply(p) {
+      find(p, 'drains', 'DR-101').destination = 'closed-drain';
+      find(p, 'vents', 'VT-103').destination = 'flare';
+    },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-101', 'HV-102'],
+        errors: [{ code: 'E_NO_ATMOSPHERIC_VENT', refs: PUMP_SECTION }],
+        warnings: [
+          { code: 'W_BACKFLOW_FROM_HEADER', refs: ['DR-101'] },
+          { code: 'W_BACKFLOW_FROM_HEADER', refs: ['VT-103'] },
+        ],
+      },
+    },
+  },
+  {
+    id: 'M40b', description: 'drain to closed header, vent replaced by an open end to atmosphere: allowed', target: 'P-101',
+    apply(p) {
+      find(p, 'drains', 'DR-101').destination = 'closed-drain';
+      VARIANT_BY_ID.M38.apply(p);
+    },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-102'], errors: [],
+        warnings: [{ code: 'W_BACKFLOW_FROM_HEADER', refs: ['DR-101'] }],
+      },
+    },
+  },
+  {
+    id: 'M40c', description: 'drain to closed header, vent replaced by an override: an override does not count', target: 'P-101',
+    apply(p) {
+      find(p, 'drains', 'DR-101').destination = 'closed-drain';
+      remove(p, 'vents', 'VT-103');
+      find(p, 'equipment', 'P-101').lotoOverrides = { noVent: [override('L-104', 'Vent via PI-101 connection')] };
+    },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-101', 'HV-102'],
+        errors: [{ code: 'E_NO_ATMOSPHERIC_VENT', refs: PUMP_SECTION }],
+        warnings: [{ code: 'W_NO_VENT_OVERRIDDEN', refs: PUMP_SECTION }],
+      },
+    },
+  },
+  {
     id: 'M39b', description: 'electric heater without energy source', target: 'H-201',
     apply(p) { addElectricHeater(p, { withEnergySource: false }); },
     expect: {

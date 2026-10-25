@@ -5,7 +5,7 @@
 import { layersNotIncluded, LAYERS_USED } from './completeness.js';
 import { inputHash as computeInputHash } from './hash.js';
 import { generateIsolation } from './isolation.js';
-import { ID_COLLECTIONS, itemsOf } from './model.js';
+import { HEADER_DESTINATIONS, ID_COLLECTIONS, itemsOf } from './model.js';
 import { compareStrings } from './order.js';
 
 export const LOTO_FORMAT = 'loto/1';
@@ -14,6 +14,7 @@ const DRAWING_FIELDS = ['id', 'number', 'title', 'revision', 'revisionDate', 'as
 const PATH_ISSUES = new Set(['E_PSV_OUTLET_NOT_ISOLATED', 'E_UNISOLATED_PATH']);
 const SECTION_FOLLOW_UP_ISSUES = new Set(['E_NO_DRAIN', 'E_NO_VENT']);
 const OVERRIDE_ISSUES = { W_NO_DRAIN_OVERRIDDEN: 'noDrain', W_NO_VENT_OVERRIDDEN: 'noVent' };
+const MOTOR_DRIVEN_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator']);
 
 export async function generateLoto(project, targetId, schema, { generatedAt }) {
   const isolation = generateIsolation(project, targetId, schema);
@@ -97,6 +98,12 @@ function buildSteps(loto, isolation, index) {
   for (const valve of loto.failOpenValves) {
     steps.push({ kind: 'failOpenIsolate', valve: valve.id }, { kind: 'failOpenVerify', valve: valve.id });
   }
+  // Locks and tags go on in one step, after everything is closed and switched off.
+  steps.push({
+    kind: 'lockAndTag',
+    points: loto.isolationPoints.map((p) => p.id),
+    sources: loto.energySources.map((s) => s.id),
+  });
   // Vent first: depressurise, and let air in so the section can drain.
   for (const s of loto.sections) {
     for (const vent of s.vents) steps.push({ kind: 'vent', section: s.number, vent: vent.id });
@@ -111,10 +118,29 @@ function buildSteps(loto, isolation, index) {
       for (const override of s.overrides.noDrain) steps.push({ kind: 'drainOverride', section: s.number, override });
     }
   }
-  for (const equipment of powered) steps.push({ kind: 'verifyNoStart', equipment });
+  // Zero energy: start test and pressure inside the envelope at zero.
+  for (const equipment of powered) {
+    const type = index.get(equipment).item.type;
+    steps.push({
+      kind: 'verifyNoStart',
+      equipment,
+      motor: MOTOR_DRIVEN_EQUIPMENT.has(type),
+      electrical: equipmentSources.some((s) => s.feeds.includes(equipment) && s.kind === 'electrical'),
+    });
+  }
   const pressureInstruments = loto.instruments.filter((i) => i.type.toUpperCase().startsWith('P')).map((i) => i.id);
   steps.push(pressureInstruments.length > 0 ? { kind: 'verifyPressure', instruments: pressureInstruments } : { kind: 'verifyNoFlow' });
-  steps.push({ kind: 'keepOpen' });
+
+  // A drain to a closed header does not stay open (CLAUDE.md decision 10).
+  let headerDrains = 0;
+  for (const s of loto.sections) {
+    const atmosphericVents = [...s.vents.filter((v) => v.destination === 'atmosphere').map((v) => v.id), ...s.openEnds];
+    for (const drain of s.drains.filter((d) => HEADER_DESTINATIONS.has(d.destination))) {
+      steps.push({ kind: 'closeHeaderDrain', section: s.number, drain: drain.id, vents: atmosphericVents });
+      headerDrains += 1;
+    }
+  }
+  steps.push({ kind: 'keepOpen', exceptHeaderDrains: headerDrains > 0 });
   return steps;
 }
 

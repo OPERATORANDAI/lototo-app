@@ -16,6 +16,10 @@ export const ATTACHMENT_COLLECTIONS = Object.freeze({
   instruments: 'instrument',
 });
 
+// Drain/vent destinations that are closed systems: back-flow possible, and a drain to one is
+// closed again after draining (CLAUDE.md decision 10).
+export const HEADER_DESTINATIONS = Object.freeze(new Set(['closed-drain', 'flare']));
+
 // Every collection whose items carry an id; ids are unique across all of them.
 export const ID_COLLECTIONS = Object.freeze([
   'drawings',

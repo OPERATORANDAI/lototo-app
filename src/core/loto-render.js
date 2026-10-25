@@ -203,10 +203,9 @@ class Renderer {
         return t('step.stop', { equipment: this.label(step.equipment) });
       case 'isolateEnergy': {
         const s = source(step.source);
-        const text = t('step.isolateEnergy', {
+        return t('step.isolateEnergy', {
           source: this.label(s.id), kind: t(`term.energyKind.${s.kind}`), device: this.deviceText(s.device),
         });
-        return s.kind === 'electrical' ? `${text} ${t('step.isolateEnergy.electrical')}` : text;
       }
       case 'closeValve':
         return t('step.closeValve', { valve: this.label(step.point), type: this.pointType(point(step.point)) });
@@ -224,6 +223,14 @@ class Renderer {
       }
       case 'failOpenVerify':
         return t('step.failOpenVerify', { valve: this.label(step.valve) });
+      case 'lockAndTag': {
+        const devices = step.sources.map((id) => {
+          const s = source(id);
+          const device = s.device ? [t(`term.isolationDevice.${s.device.type}`), s.device.tag].filter(Boolean).join(' ') : t('loto.none');
+          return `${device} (${this.label(s.id)})`;
+        });
+        return t('step.lockAndTag', { items: [...step.points.map((id) => this.label(id)), ...devices].join(', ') });
+      }
       case 'vent':
         return t('step.vent', { section: step.section, vent: this.label(step.vent), destination: this.destination(step.section, 'vents', step.vent) });
       case 'ventOpenEnd':
@@ -234,14 +241,23 @@ class Renderer {
         return t('step.drain', { section: step.section, drain: this.label(step.drain), destination: this.destination(step.section, 'drains', step.drain) });
       case 'drainOverride':
         return t('step.drainOverride', { section: step.section, ...step.override });
-      case 'verifyNoStart':
-        return t('step.verifyNoStart', { equipment: this.label(step.equipment) });
+      case 'verifyNoStart': {
+        const text = t(step.motor ? 'step.verifyNoStart.motor' : 'step.verifyNoStart.other', { equipment: this.label(step.equipment) });
+        return step.electrical ? `${text} ${t('step.verifyNoStart.electrical')}` : text;
+      }
       case 'verifyPressure':
         return t('step.verifyPressure', { instruments: step.instruments.map((id) => this.label(id)).join(', ') });
       case 'verifyNoFlow':
         return t('step.verifyNoFlow');
+      case 'closeHeaderDrain':
+        return t('step.closeHeaderDrain', {
+          section: step.section,
+          drain: this.label(step.drain),
+          destination: this.destination(step.section, 'drains', step.drain),
+          vents: step.vents.map((id) => this.ventLabel(step.section, id)).join(', '),
+        });
       case 'keepOpen':
-        return t('step.keepOpen');
+        return t(step.exceptHeaderDrains ? 'step.keepOpen.exceptHeaderDrains' : 'step.keepOpen');
       default:
         throw new Error(`Unknown LOTO step kind: ${step.kind}`);
     }
@@ -307,6 +323,12 @@ class Renderer {
 
   sourceText(source) {
     return `${this.label(source.id)} (${this.t(`term.energyKind.${source.kind}`)}) — ${this.deviceText(source.device)}`;
+  }
+
+  // A vent of a section by id, or an open end to atmosphere (terminal id).
+  ventLabel(sectionNumber, id) {
+    const section = this.doc.sections.find((s) => s.number === sectionNumber);
+    return section.openEnds.includes(id) ? this.t('loto.openEnd', { terminal: this.label(id) }) : this.label(id);
   }
 
   destination(sectionNumber, collection, id) {

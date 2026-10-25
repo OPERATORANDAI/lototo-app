@@ -190,19 +190,36 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
 9. **Open eind naar atmosfeer** (terminal `atmosphere`) telt voor zijn sectie **als vent, niet als
    aftap** (hoogteligging onbekend). De aftap blijft vereist, tenzij overrule. De warning
    `W_OPEN_TO_ATMOSPHERE` blijft staan (akkoord gebruiker, 2026-10-25).
+10. **Aftap naar een gesloten header** (`closed-drain` of `flare`; akkoord gebruiker 2026-10-25).
+    Zo'n aftap blijft niet open: in de laatste fase luidt de stap "aftap na leeglopen sluiten en
+    borgen met slot en label; drukloosheid bewaken via vent naar atmosfeer". Heeft die sectie
+    geen vent naar atmosfeer (vent met afvoer `atmosphere` of open eind naar atmosfeer; een
+    overrule telt niet) → error `E_NO_ATMOSPHERIC_VENT`. De warning `W_BACKFLOW_FROM_HEADER`
+    blijft staan.
 
 **Eisen voor de LOTO-weergave (stap 4)**
-- Meldingen die uit één oorzaak volgen, groeperen onder de hoofdmelding. Bv. bij
-  `E_PSV_OUTLET_NOT_ISOLATED` de aftap/vent-fouten van de uitlaatsectie eronder tonen.
+- Meldingen die uit één oorzaak volgen, groeperen onder de hoofdmelding: bij
+  `E_PSV_OUTLET_NOT_ISOLATED` en `E_UNISOLATED_PATH` de aftap/vent-fouten van de sectie die naar
+  dezelfde terminal loopt eronder tonen (akkoord gebruiker).
 - Per meegetelde FO-klep (`failOpenValves`): stap "actuatorlucht isoleren, klep gaat open",
   direct gevolgd door "klepstand ter plaatse controleren (spindel/standaanwijzer)".
 - Extra apparatuur binnen de grens in een aparte, duidelijk zichtbare sectie, met pad
   (beslissing 2).
-- Volgorde van de stappen (stap 4, ter controle door gebruiker): melden → apparaat stoppen →
-  energiebronnen afschakelen, vergrendelen, labelen (NEN 3140) → isolatiepunten sluiten /
-  blinden → FO-kleppen (actuatorlucht isoleren, klepstand controleren) → per sectie venten
-  (drukloos) → per sectie aftappen (met vent open) → energieloosheid controleren (startpoging,
-  drukmeters, geen uitstroom) → vents en aftappen open houden tijdens het werk.
+- **Volgorde van de stappen** (vastgesteld door gebruiker, 2026-10-25):
+  1. melden
+  2. apparaat stoppen
+  3. energiebronnen afschakelen
+  4. isolatiepunten sluiten / blinden (bediende klep: ook mechanisch borgen en actuatorenergie
+     isoleren)
+  5. FO-kleppen: actuatorlucht isoleren, klepstand ter plaatse controleren
+  6. **sloten en labels aanbrengen** op alle isolatiepunten en alle afschakelvoorzieningen
+     (breaker, actuatorlucht) — één aparte stap; de eerdere stappen vergrendelen niet zelf
+  7. per sectie venten (drukloos)
+  8. per sectie aftappen (met vent open)
+  9. nulenergie verifiëren: startproef (lokaal starten, de motor mag niet draaien; bij
+     elektrische voeding spanningsloosheid volgens NEN 3140) en drukmeter binnen de grens op 0
+  10. aftappen naar een gesloten header sluiten en borgen (beslissing 10); overige vents en
+      aftappen open houden tijdens het werk.
 - Een LOTO met een fout krijgt **geen stappen**, alleen meldingen en de analysetabellen met de
   banner NIET BRUIKBAAR. Een geweigerde LOTO bevat alleen meldingen.
 - Invoerhash: SHA-256 over canonieke JSON van het project, zonder `documents`. Volgorde van
@@ -231,7 +248,7 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
 
 Na elke stap: tests draaien, commit, stoppen voor controle door de gebruiker.
 
-Faalvarianten van de voorbeeldunit (M1…M39) met verwachte uitkomst staan centraal in
+Faalvarianten van de voorbeeldunit (M1…M40) met verwachte uitkomst staan centraal in
 `test/helpers/variants.js`; nieuwe veiligheidsregels krijgen daar altijd een variant.
 
 ## Tweetaligheid (NL/EN)

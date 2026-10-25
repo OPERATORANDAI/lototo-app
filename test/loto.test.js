@@ -32,13 +32,14 @@ test('base LOTO P-101: steps in the fixed order', async () => {
     { kind: 'isolateEnergy', source: 'ES-101' },
     { kind: 'closeValve', point: 'HV-101' },
     { kind: 'closeValve', point: 'HV-102' },
+    { kind: 'lockAndTag', points: ['HV-101', 'HV-102'], sources: ['ES-101'] },
     { kind: 'vent', section: 1, vent: 'VT-103' },
     { kind: 'vent', section: 2, vent: 'VT-101' },
     { kind: 'drain', section: 1, drain: 'DR-101' },
     { kind: 'drain', section: 2, drain: 'DR-103' },
-    { kind: 'verifyNoStart', equipment: 'P-101' },
+    { kind: 'verifyNoStart', equipment: 'P-101', motor: true, electrical: true },
     { kind: 'verifyPressure', instruments: ['PI-101'] },
-    { kind: 'keepOpen' },
+    { kind: 'keepOpen', exceptHeaderDrains: false },
   ]);
   assert.equal(loto.inputHash, await inputHash(loadExample()));
   assert.deepEqual(loto.layers.used, ['pid']);
@@ -84,13 +85,14 @@ test('section errors not caused by a path error stay on top level', async () => 
   assert.deepEqual(loto.issueGroups.filter((g) => g.main.severity === 'error').map((g) => g.main.code), ['E_NO_DRAIN', 'E_NO_VENT']);
 });
 
-test('fail-open valve: isolate actuator air, then verify position, after closing and before venting', async () => {
+test('fail-open valve: isolate actuator air, then verify position, after closing and before locks and tags', async () => {
   const loto = await lotoFor('M31b');
   const k = kinds(loto);
   const i = k.indexOf('failOpenIsolate');
   assert.equal(k[i + 1], 'failOpenVerify');
+  assert.equal(k[i + 2], 'lockAndTag');
   assert.ok(i > k.lastIndexOf('closeValve'));
-  assert.ok(i < k.indexOf('vent'));
+  assert.ok(loto.steps.find((s) => s.kind === 'lockAndTag').sources.includes('ES-IA-102'), 'actuator air isolation is locked too');
   const air = loto.energySources.find((s) => s.id === 'ES-IA-102');
   assert.equal(air.purpose, 'fail-open-actuator');
   assert.ok(!loto.steps.some((s) => s.kind === 'isolateEnergy' && s.source === 'ES-IA-102'));
@@ -105,6 +107,49 @@ test('actuated valve as isolation point: close, secure mechanically, isolate act
   assert.equal(loto.energySources.find((s) => s.id === 'ES-IA-102').purpose, 'isolation-point-actuator');
   const text = renderLotoMarkdown(loto, t.nl);
   assert.match(text, /borg de klep mechanisch: Handwheel locked with chain and padlock\. Isoleer daarna de actuatorenergie: IA-102/);
+});
+
+test('locks and tags: one step after closing, covering every isolation point and isolation device', async () => {
+  const loto = await lotoFor('M17b');
+  const k = kinds(loto);
+  assert.equal(k.filter((x) => x === 'lockAndTag').length, 1);
+  assert.ok(k.indexOf('lockAndTag') > k.indexOf('closeActuatedValve'));
+  assert.ok(k.indexOf('lockAndTag') < k.indexOf('vent'));
+  assert.deepEqual(loto.steps.find((s) => s.kind === 'lockAndTag'), {
+    kind: 'lockAndTag', points: ['HV-101', 'HV-102'], sources: ['ES-101', 'ES-IA-102'],
+  });
+  const text = renderLotoMarkdown(loto, t.nl);
+  assert.match(text, /persoonlijk slot en een label aan op alle isolatiepunten en afschakelvoorzieningen: HV-101, HV-102, vermogensschakelaar MCC-1-3A \(M-101\), afsluiter IA-102-V1 \(IA-102\)\./);
+  for (const key of ['step.isolateEnergy', 'step.closeValve', 'step.closeActuatedValve']) {
+    assert.doesNotMatch(messages.nl[key], /slot|label|vergrendel/i, `${key} must not lock by itself`);
+  }
+});
+
+test('zero energy verification after draining: start test and pressure at 0', async () => {
+  const loto = await lotoFor(null, 'P-101');
+  const k = kinds(loto);
+  assert.ok(k.indexOf('verifyNoStart') > k.lastIndexOf('drain'));
+  assert.equal(k[k.indexOf('verifyNoStart') + 1], 'verifyPressure');
+  const text = renderLotoMarkdown(loto, t.nl);
+  assert.match(text, /startproef P-101: start lokaal; de motor mag niet draaien\..*NEN 3140/);
+  assert.match(text, /PI-101 moet 0 aangeven/);
+});
+
+test('drain to a closed header is closed and secured at the end, monitored via the atmospheric vent', async () => {
+  const loto = await lotoFor('M15');
+  assert.equal(loto.usable, true);
+  assert.deepEqual(loto.steps.slice(-2), [
+    { kind: 'closeHeaderDrain', section: 1, drain: 'DR-101', vents: ['VT-103'] },
+    { kind: 'keepOpen', exceptHeaderDrains: true },
+  ]);
+  const text = renderLotoMarkdown(loto, t.nl);
+  assert.match(text, /Sectie 1: sluit aftap DR-101 \(naar gesloten afvoersysteem\) na leeglopen en borg met slot en label; bewaak de drukloosheid via VT-103 naar atmosfeer\./);
+  assert.match(text, /Houd de vents en de overige aftappen open/);
+});
+
+test('header drain monitored via an open end to atmosphere', async () => {
+  const loto = await lotoFor('M40b');
+  assert.match(renderLotoMarkdown(loto, t.nl), /bewaak de drukloosheid via open eind ATM-02 naar atmosfeer/);
 });
 
 test('overridden sections get the alternative method as step', async () => {
