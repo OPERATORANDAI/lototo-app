@@ -135,3 +135,34 @@ export function suggestId(project, tag) {
   if (!findItem(project, base)) return base;
   for (let n = 2; ; n++) if (!findItem(project, `${base}-${n}`)) return `${base}-${n}`;
 }
+
+// Starting point for "P&ID toevoegen". A chosen drawing file is attached to the drawing with the
+// same number when there is one (attachTo), else to a new drawing whose number is proposed from
+// the file name and marked as unchecked (CLAUDE.md "Tekeningbestand").
+export function drawingDraft(project, upload = null) {
+  const proposed = upload?.suggestedNumber ?? '';
+  const key = (s) => String(s ?? '').trim().toUpperCase();
+  const existing = proposed ? itemsOf(project, 'drawings').find((d) => key(d.number) === key(proposed)) : undefined;
+  return {
+    attachTo: existing?.id ?? null,
+    draft: drawingDraftFor(project, upload, existing?.id ?? null),
+  };
+}
+
+// The draft for one choice of target: an existing drawing id, or null for a new drawing.
+export function drawingDraftFor(project, upload, attachTo) {
+  if (attachTo !== null) {
+    const found = findItem(project, attachTo);
+    if (found?.collection !== 'drawings') throw new EditError('E_EDIT_NOT_FOUND', { id: attachTo });
+    const draft = structuredClone(found.item);
+    if (upload?.file) draft.file = upload.file;
+    return draft;
+  }
+  const number = upload?.suggestedNumber ?? '';
+  const draft = { id: suggestId(project, number || 'PID'), number, source: 'manual' };
+  if (upload?.file) {
+    draft.file = upload.file;
+    if (number) draft.numberFromFileName = true;
+  }
+  return draft;
+}

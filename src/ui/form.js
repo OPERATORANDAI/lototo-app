@@ -24,11 +24,12 @@ const CSV_FIELDS = new Set(['alarms', 'interlocks']);
 // Side fields and the field naming the equipment they belong to.
 const SIDE_OF = { fromSide: ['from'], toSide: ['to'], side: ['attachedTo', 'section'] };
 // Set by the drawing upload, not typed in a form; the draft keeps their values.
-const HIDDEN_FIELDS = new Set(['drawing.file', 'drawing.numberFromFileName']);
+const HIDDEN_FIELDS = new Set(['drawing.file', 'drawing.numberFromFileName', 'drawing.source']);
 const ID_REF = '#/$defs/id';
 const DATE_REF = '#/$defs/date';
 
-export function createItemForm({ schema, defName, value, project, isNew, t, labels }) {
+// hidden: top-level fields the caller fills itself (e.g. a suggested id); the draft keeps them.
+export function createItemForm({ schema, defName, value, project, isNew, t, labels, hidden = [] }) {
   const draft = structuredClone(value ?? {});
   const body = h('div', { class: 'form-body' });
   const errorsBox = h('div', { class: 'form-errors', role: 'alert' });
@@ -66,7 +67,7 @@ export function createItemForm({ schema, defName, value, project, isNew, t, labe
   }
 
   function field(name, rawNode, obj, path, required) {
-    if (HIDDEN_FIELDS.has(path)) return null;
+    if (HIDDEN_FIELDS.has(path) || (obj === draft && hidden.includes(name))) return null;
     const node = resolve(rawNode);
     if ('const' in node) {
       obj[name] = node.const;
@@ -108,7 +109,24 @@ export function createItemForm({ schema, defName, value, project, isNew, t, labe
       },
     });
     if (name === 'id' && obj === draft) idInput = input;
+    if (defName === 'drawing' && name === 'number' && obj === draft && draft.numberFromFileName === true) {
+      return row(name, required, fromFileNameMarker(input));
+    }
     return row(name, required, input);
+  }
+
+  // A number proposed from the file name stays marked until the user confirms or changes it.
+  function fromFileNameMarker(input) {
+    const box = h('div', { class: 'from-file-name' });
+    const confirm = () => {
+      delete draft.numberFromFileName;
+      box.replaceWith(input);
+      input.focus();
+    };
+    input.addEventListener('input', () => { if (draft.numberFromFileName) confirm(); });
+    box.append(input, h('span', { class: 'from-file-name-note' }, t('ui.fromFileName'),
+      ' ', h('button', { type: 'button', class: 'secondary small', onclick: confirm }, t('ui.fromFileName.confirm'))));
+    return box;
   }
 
   function numberField(name, obj, required) {

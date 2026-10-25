@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EditError, deleteItem, emptyProject, findItem, referencesTo, renameId, saveItem, suggestId } from '../src/core/edit.js';
+import {
+  EditError, deleteItem, drawingDraft, drawingDraftFor, emptyProject, findItem, referencesTo, renameId, saveItem, suggestId,
+} from '../src/core/edit.js';
 import { validateProject } from '../src/core/validate.js';
 import { loadExample, schema } from './helpers/project.js';
 
@@ -90,4 +92,35 @@ test('suggested id comes from the tag and is unique', () => {
   assert.equal(suggestId(p, 'P-101'), 'P-101-2');
   assert.equal(suggestId(p, ' 2"-P 109 '), '2-P-109');
   assert.equal(suggestId(p, ''), 'item');
+});
+
+const upload = (suggestedNumber) => ({
+  kind: 'drawing', mediaType: 'application/pdf', suggestedNumber,
+  file: { name: `${suggestedNumber}.pdf`, mediaType: 'application/pdf', size: 3, sha256: 'a'.repeat(64), data: 'YWJj' },
+});
+
+test('drawing draft from a new file: number from the file name, marked as unchecked', () => {
+  const { attachTo, draft } = drawingDraft(emptyProject('New'), upload('PID-200-001'));
+  assert.equal(attachTo, null);
+  assert.deepEqual(draft, {
+    id: 'PID-200-001', number: 'PID-200-001', source: 'manual', file: upload('PID-200-001').file, numberFromFileName: true,
+  });
+});
+
+test('drawing draft: a file whose name matches an existing drawing number is attached to that drawing', () => {
+  const project = loadExample();
+  const { attachTo, draft } = drawingDraft(project, upload(' pid-101-001 '));
+  assert.equal(attachTo, 'PID-101');
+  assert.equal(draft.revision, 'C', 'existing data is kept');
+  assert.equal(draft.file.sha256, 'a'.repeat(64));
+  assert.equal(draft.numberFromFileName, undefined, 'the existing number was entered by a person');
+  const asNew = drawingDraftFor(project, upload('PID-101-001'), null);
+  assert.equal(asNew.id, 'PID-101-001');
+  assert.equal(findItem(project, asNew.id), null, 'the proposed id is free');
+});
+
+test('drawing draft without file, or with an unusable name', () => {
+  assert.deepEqual(drawingDraft(loadExample()), { attachTo: null, draft: { id: 'PID', number: '', source: 'manual' } });
+  assert.deepEqual(drawingDraftFor(loadExample(), { ...upload(null), suggestedNumber: null }, null).numberFromFileName, undefined);
+  assert.equal(errorCode(() => drawingDraftFor(loadExample(), upload('X'), 'P-101')), 'E_EDIT_NOT_FOUND');
 });

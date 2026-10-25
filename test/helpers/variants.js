@@ -831,6 +831,16 @@ export const VARIANTS = [
     },
   },
   {
+    id: 'M41', description: 'drawing number derived from the file name and not checked: warning for the approver', target: 'P-101',
+    apply(p) { find(p, 'drawings', DWG).numberFromFileName = true; },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-102'], errors: [],
+        warnings: [{ code: 'W_DRAWING_NUMBER_UNCHECKED', refs: [DWG] }],
+      },
+    },
+  },
+  {
     id: 'M39b', description: 'electric heater without energy source', target: 'H-201',
     apply(p) { addElectricHeater(p, { withEnergySource: false }); },
     expect: {

@@ -303,7 +303,21 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    Herziening van de interface (akkoord gebruiker 2026-10-25), zie "Interface" hieronder:
    - 5a. Vastleggen en kernfuncties zonder UI: tekeningbestand in het schema, invoerhash,
      bestandscontrole, gereed-status, sectiegrenzen, zijdenamen, datumnotatie.
-   - 5b. Schermopbouw en stap 1 Documenten, inclusief "P&ID toevoegen".
+   - 5b. Schermopbouw en stap 1 Documenten, inclusief "P&ID toevoegen" (klaar). Keuzes:
+     - Eén scherm: bovenbalk (stappen, menu Project, "Niet bewaard", taal), werkgebied op
+       vensterhoogte, onderaan de disclaimer. Onder 1000 px breed of 560 px hoog schuift de pagina
+       gewoon (liever scrollen dan afsnijden).
+     - Stap 3 is pas te kiezen als de LOTOTO gereed is; zolang de tekeningbestanden nog worden
+       gecontroleerd, staat bij Uitvoer "Controleren…" en niet "Gereed".
+     - "P&ID toevoegen": een bestand met het nummer van een bestaande tekening wordt standaard aan
+       die tekening gekoppeld (keuze blijft aanpasbaar); anders een nieuwe tekening met nummer uit
+       de bestandsnaam, gemarkeerd tot de gebruiker "Klopt" kiest of het nummer wijzigt. Id en bron
+       vult de app zelf in. Een PDF verschijnt in de ingebouwde PDF-viewer van de browser, een
+       afbeelding met eigen zoomknoppen.
+     - Een tekeningnummer uit de bestandsnaam dat niet is gecontroleerd, is een warning
+       `W_DRAWING_NUMBER_UNCHECKED` op elke LOTOTO (akkoord gebruiker 2026-10-25; variant M41).
+     - Stap 2 en 3 hergebruiken tijdelijk de bestaande onderdelen (schema, controlepaneel,
+       tagregister, tekstweergave); hun opbouw volgt in 5c en 5d.
    - 5c. Stap 2 Controleren (schema/tekening, bevindingen, details / bewerken).
    - 5d. Stap 3 LOTOTO maken en de A4-kaart (afdrukken, Markdown-export).
 6. IndexedDB + JSON-export/import (tekening standaard mee, vinkje "tekening weglaten")

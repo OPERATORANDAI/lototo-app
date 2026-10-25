@@ -33,6 +33,8 @@ function checkPidMetadata(project) {
         issues.push(issue(ERROR, 'E_PID_METADATA_INCOMPLETE', [drawing.id], { field }));
       }
     }
+    // A number proposed from the file name stays a warning for the approver until checked.
+    if (drawing.numberFromFileName === true) issues.push(issue(WARNING, 'W_DRAWING_NUMBER_UNCHECKED', [drawing.id]));
   }
   return issues;
 }

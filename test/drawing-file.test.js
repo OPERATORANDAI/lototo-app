@@ -81,7 +81,7 @@ test('the drawing file passes the schema; a malformed hash or type does not', as
   const { validateProject } = await import('../src/core/validate.js');
   const project = loadExample();
   project.drawings[0].file = { ...TEST_DRAWING_FILE };
-  project.drawings[0].numberFromFileName = true;
+  project.drawings[0].numberFromFileName = false;
   assert.deepEqual(validateProject(project, schema), []);
   for (const change of [{ sha256: 'ABC' }, { mediaType: 'image/svg+xml' }, { size: 1.5 }, { name: '' }]) {
     const broken = loadExample();

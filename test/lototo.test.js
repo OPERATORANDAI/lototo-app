@@ -328,3 +328,11 @@ test('generated time and dates in the notation of the output language', async ()
   assert.match(renderLototoMarkdown(lototo, t.en, ams), /- Generated at: 25 Oct 2026, 15:00\n/);
   assert.match(renderLototoMarkdown(lototo, t.en, ams), /PID-101-001 rev\. C of 14 Sep 2026/);
 });
+
+test('an unchecked drawing number from the file name is a warning the approver ticks off', async () => {
+  const lototo = await lototoFor('M41');
+  assert.equal(lototo.usable, true);
+  const text = renderLototoMarkdown(lototo, t.nl);
+  assert.match(text, /- \*\*WAARSCHUWING\*\* — Tekeningnummer PID-101-001 afgeleid uit bestandsnaam, niet gecontroleerd\./);
+  assert.match(text, /Elke waarschuwing moet bij goedkeuring afzonderlijk worden afgevinkt/);
+});

@@ -88,6 +88,11 @@ function cell(collection, field, item, t, labels) {
       const d = item.isolationDevice;
       return d ? [t(`term.isolationDevice.${d.type}`), d.tag].filter(Boolean).join(' ') : none;
     }
+    case 'number':
+      if (collection === 'drawings' && item.numberFromFileName) {
+        return [item.number, ' ', h('span', { class: 'from-file-name-note' }, t('ui.fromFileName'))];
+      }
+      return item.number ?? none;
     default: {
       const value = item[field];
       if (value === undefined || value === '') return none;
