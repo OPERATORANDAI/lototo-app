@@ -10,8 +10,8 @@ export function renderLototoMarkdown(doc, t, { timeZone } = {}) {
 }
 
 // One issue as plain text, e.g. for the live check panel of the editor.
-export function formatIssue(issue, { labels, sections = [] }, t) {
-  const r = new Renderer({ labels, sections }, t);
+export function formatIssue(issue, { labels, sections = [], sideDescriptions = {} }, t) {
+  const r = new Renderer({ labels, sections, sideDescriptions }, t);
   return { severity: t(`term.severity.${issue.severity}`), message: r.issueMessage(issue) };
 }
 
@@ -325,18 +325,18 @@ class Renderer {
 
   issueMessage(issue) {
     const params = { refs: this.refs(issue.refs) };
-    for (const [key, value] of Object.entries(issue.params ?? {})) params[key] = this.param(key, value);
+    for (const [key, value] of Object.entries(issue.params ?? {})) params[key] = this.param(key, value, issue.code);
     return this.t(`issue.${issue.code}`, params);
   }
 
-  param(key, value) {
+  param(key, value, code) {
     const { t } = this;
     if (value === null || value === undefined) return t('lototo.none');
     if (key === 'path') return this.path(value);
     if (key === 'overrides') return value.map((o) => `${o.method} (${o.by}, ${this.date(o.on)})`).join('; ');
-    if (Array.isArray(value)) return value.map((v) => this.param(key, v)).join(', ');
+    if (Array.isArray(value)) return value.map((v) => this.param(key, v, code)).join(', ');
     if (typeof value !== 'string') return String(value);
-    for (const term of TERM_PARAMS[key] ?? []) {
+    for (const term of CODE_TERM_PARAMS[code]?.[key] ?? TERM_PARAMS[key] ?? []) {
       if (t.has(`term.${term}.${value}`)) return t(`term.${term}.${value}`);
     }
     return Object.hasOwn(this.doc.labels, value) ? this.label(value) : value;
@@ -447,4 +447,8 @@ const TERM_PARAMS = {
   destination: ['destination'],
   override: ['overrideKind'],
   field: ['field'],
+};
+// Messages that start with the parameter take its sentence-initial form.
+const CODE_TERM_PARAMS = {
+  E_PID_METADATA_INCOMPLETE: { field: ['fieldSubject'] },
 };

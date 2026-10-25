@@ -318,7 +318,17 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
        `W_DRAWING_NUMBER_UNCHECKED` op elke LOTOTO (akkoord gebruiker 2026-10-25; variant M41).
      - Stap 2 en 3 hergebruiken tijdelijk de bestaande onderdelen (schema, controlepaneel,
        tagregister, tekstweergave); hun opbouw volgt in 5c en 5d.
-   - 5c. Stap 2 Controleren (schema/tekening, bevindingen, details / bewerken).
+   - 5c. Stap 2 Controleren (schema/tekening, bevindingen, details / bewerken) (klaar). Keuzes:
+     - Streng (akkoord gebruiker 2026-10-25): een tekening zonder revisie, revisiedatum of
+       as-built-verificatie (door/op) maakt de LOTOTO "Niet gereed". Elke reden noemt precies wat
+       ontbreekt ("Revisie ontbreekt bij tekening X"), in de volgorde van het formulier, met een
+       knop "Invullen" die het tekeningformulier bij Documenten opent met de cursor in dat veld.
+     - Bevindingen komen uit dezelfde isolatielogica als de LOTOTO (`src/core/findings.js`):
+       eerst wat de hele tekening betreft (één keer getoond), dan per apparaat "LOTOTO mogelijk" /
+       "Niet mogelijk" met fouten en punten om te controleren; "ter info" ingeklapt.
+     - Klikken op een onderdeel in het schema selecteert het in Details / bewerken en omcirkelt
+       het; wijzigen opent het formulier in het paneel, het schema blijft zichtbaar.
+     - "Tekening" toont het tekeningbestand zelf (alleen als de inhoud in het project zit).
    - 5d. Stap 3 LOTOTO maken en de A4-kaart (afdrukken, Markdown-export).
 6. IndexedDB + JSON-export/import (tekening standaard mee, vinkje "tekening weglaten")
 7. DEXPI-import

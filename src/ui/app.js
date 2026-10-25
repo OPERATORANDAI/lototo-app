@@ -1,24 +1,26 @@
 // Application shell: one screen with a step bar (Documenten → Controleren → LOTOTO maken) and a
 // work area of screen height (CLAUDE.md "Interface"). Project data lives only in this page
 // (saving follows in step 6) and never leaves the browser; an uploaded drawing is only read here.
-import { verifyDrawingFiles, describeUpload } from '../core/drawing-file.js';
+import { base64ToBytes, describeUpload, verifyDrawingFiles } from '../core/drawing-file.js';
 import {
   COLLECTION_DEFS, EditError, deleteItem, drawingDraft, drawingDraftFor, emptyProject, findItem, saveItem,
 } from '../core/edit.js';
-import { generateLototo, labelsOf } from '../core/lototo.js';
+import { projectFindings } from '../core/findings.js';
+import { generateLototo, labelsOf, sideDescriptionsOf } from '../core/lototo.js';
 import { renderLototoMarkdown } from '../core/lototo-render.js';
+import { itemsOf } from '../core/model.js';
 import { outputReadiness } from '../core/readiness.js';
 import { SUPPORTED_LANGUAGES, createTranslator, pickLanguage } from '../i18n/i18n.js';
 import { renderCheckView } from './check-view.js';
-import { renderChecks } from './checks.js';
-import { highlightFrom, renderDiagram } from './diagram.js';
+import { PROJECT_META, renderDetails, renderEditor } from './details.js';
+import { highlightFrom, renderDiagram, renderLegend } from './diagram.js';
 import { renderDocuments } from './documents.js';
 import { h } from './dom.js';
+import { renderFindings } from './findings-view.js';
 import { createItemForm } from './form.js';
 import { icon } from './icons.js';
 import { renderLototoView } from './lototo-view.js';
-import { renderPidEntry } from './pid-entry.js';
-import { PROJECT_META, renderRegister } from './register.js';
+import { drawingViewer, renderPidEntry } from './pid-entry.js';
 import { loadResources } from './resources.js';
 
 const LANGUAGE_KEY = 'lototo.uiLanguage';
@@ -32,15 +34,21 @@ let res;
 const state = {
   project: null,
   step: 'documents',
-  panel: 'findings',
-  collection: 'equipment',
   uiLanguage: 'en',
   // null while the drawing files are being checked: readiness is unknown until then.
   fileIssues: null,
   // Upload message on the Documents screen: { kind: 'info' | 'error', text, manual }.
   notice: null,
-  // Open "P&ID toevoegen" entry: { upload, viewerUrl, attachTo, form }.
+  // Drawing data on the Documents screen: { mode: 'add' | 'edit', upload, file, viewerUrl,
+  // ownsUrl, attachTo, form, focus }.
   pidEntry: null,
+  // Step 2: right panel, selected kind and item, item being edited, left view.
+  panel: 'findings',
+  collection: 'equipment',
+  selected: null,
+  editing: null,
+  checkView: 'schema',
+  drawingId: null,
   lototo: { target: null, outputLanguage: 'nl', doc: null, text: '' },
 };
 
@@ -77,6 +85,7 @@ function setProject(project) {
   state.project = project;
   state.lototo = { ...state.lototo, doc: null, text: '' };
   if (!project.equipment?.some((e) => e.id === state.lototo.target)) state.lototo.target = null;
+  if (state.selected && !findItem(project, state.selected)) state.selected = null;
   state.fileIssues = null;
   verifyDrawingFiles(project)
     .then((issues) => {
@@ -92,12 +101,36 @@ function readiness() {
   return state.fileIssues === null ? null : outputReadiness(state.project, res.schema, { fileIssues: state.fileIssues });
 }
 
+// The isolation run per equipment is only redone when the project or the file check changes.
+let findingsCache = null;
+function findings() {
+  if (findingsCache?.project !== state.project || findingsCache.fileIssues !== state.fileIssues) {
+    findingsCache = {
+      project: state.project,
+      fileIssues: state.fileIssues,
+      result: projectFindings(state.project, res.schema, { fileIssues: state.fileIssues ?? [] }),
+    };
+  }
+  return findingsCache.result;
+}
+
 function go(step) {
   state.step = step;
   render();
 }
 
-// ---------- P&ID toevoegen ----------
+// Viewer URL of an embedded drawing file, made once per file content.
+const drawingUrls = new Map();
+function drawingUrl(file) {
+  if (typeof file?.data !== 'string') return null;
+  if (!drawingUrls.has(file.sha256)) {
+    const bytes = base64ToBytes(file.data);
+    drawingUrls.set(file.sha256, bytes ? URL.createObjectURL(new Blob([bytes], { type: file.mediaType })) : null);
+  }
+  return drawingUrls.get(file.sha256);
+}
+
+// ---------- drawing data on the Documents screen ----------
 
 async function handleFile(file) {
   const t = ui();
@@ -132,13 +165,26 @@ function startPidEntry(upload = null, bytes = null) {
   closePidEntry();
   const { attachTo, draft } = drawingDraft(state.project, upload);
   const viewerUrl = bytes ? URL.createObjectURL(new Blob([bytes], { type: upload.mediaType })) : null;
-  state.pidEntry = { upload, viewerUrl, attachTo, form: drawingForm(draft, attachTo) };
+  state.pidEntry = { mode: 'add', upload, file: upload?.file ?? null, viewerUrl, ownsUrl: true, attachTo, form: drawingForm(draft, attachTo) };
+  state.notice = null;
+  go('documents');
+}
+
+// Completing an existing drawing, optionally straight to one field (e.g. the missing revision).
+function startDrawingEdit(id, field = null) {
+  closePidEntry();
+  const drawing = findItem(state.project, id)?.item;
+  if (!drawing) return;
+  state.pidEntry = {
+    mode: 'edit', upload: null, file: drawing.file ?? null, viewerUrl: drawingUrl(drawing.file), ownsUrl: false,
+    attachTo: id, form: drawingForm(structuredClone(drawing), id), focus: field,
+  };
   state.notice = null;
   go('documents');
 }
 
 function closePidEntry() {
-  if (state.pidEntry?.viewerUrl) URL.revokeObjectURL(state.pidEntry.viewerUrl);
+  if (state.pidEntry?.ownsUrl && state.pidEntry.viewerUrl) URL.revokeObjectURL(state.pidEntry.viewerUrl);
   state.pidEntry = null;
 }
 
@@ -150,7 +196,7 @@ function choosePidTarget(attachTo) {
 }
 
 function savePidEntry() {
-  const { form, attachTo } = state.pidEntry;
+  const { form, attachTo, mode } = state.pidEntry;
   if (!form.check()) return;
   let next;
   try {
@@ -161,13 +207,33 @@ function savePidEntry() {
     return;
   }
   closePidEntry();
-  state.step = 'check';
-  state.panel = 'details';
-  state.collection = 'equipment';
+  if (mode === 'add') {
+    state.step = 'check';
+    state.panel = 'details';
+    state.collection = 'equipment';
+    state.editing = null;
+  }
   setProject(next);
 }
 
-// ---------- editing ----------
+function applyFix(fix) {
+  switch (fix.kind) {
+    case 'addPid':
+      fileInput.click();
+      return;
+    case 'fillIn':
+    case 'checkNumber':
+      startDrawingEdit(fix.drawing, fix.field);
+      return;
+    case 'replaceFile':
+      startDrawingEdit(fix.drawing);
+      return;
+    default:
+      throw new Error(`Unknown fix: ${fix.kind}`);
+  }
+}
+
+// ---------- editing in step 2 ----------
 
 function editMessage(error, labels) {
   const t = ui();
@@ -184,37 +250,55 @@ function defaultsFor(collection) {
   return item;
 }
 
-function openEditor(collection, id) {
+function editorFor(collection, id, value) {
   const t = ui();
   const labels = labelsOf(state.project);
   const isProject = collection === PROJECT_META;
   const isNew = !isProject && id === null;
-  const value = isProject ? state.project.project ?? {} : isNew ? defaultsFor(collection) : findItem(state.project, id).item;
+  const current = value ?? (isProject ? state.project.project ?? {} : isNew ? defaultsFor(collection) : findItem(state.project, id).item);
   const form = createItemForm({
     schema: res.schema, defName: isProject ? 'projectMeta' : COLLECTION_DEFS[collection],
-    value, project: state.project, isNew, t, labels,
+    value: current, project: state.project, isNew, t, labels,
   });
   const title = isProject
     ? t('ui.projectMeta')
     : t(isNew ? 'ui.dialog.new' : 'ui.dialog.edit', { collection: t(`ui.collection.${collection}`), item: labels[id] ?? id });
+  return { collection, id, isNew, isProject, form, title };
+}
 
-  const save = () => {
-    if (!form.check()) return;
-    try {
-      const next = isProject
-        ? { ...structuredClone(state.project), project: form.value() }
-        : saveItem(state.project, collection, form.value(), isNew ? null : id);
-      dialog.close();
-      setProject(next);
-    } catch (error) {
-      if (!(error instanceof EditError)) throw error;
-      form.showError(editMessage(error, labels));
-    }
-  };
+function saveEditor(editor, done) {
+  if (!editor.form.check()) return;
+  try {
+    const next = editor.isProject
+      ? { ...structuredClone(state.project), project: editor.form.value() }
+      : saveItem(state.project, editor.collection, editor.form.value(), editor.isNew ? null : editor.id);
+    if (!editor.isProject) state.selected = editor.form.value().id;
+    done();
+    setProject(next);
+  } catch (error) {
+    if (!(error instanceof EditError)) throw error;
+    editor.form.showError(editMessage(error, labelsOf(state.project)));
+  }
+}
+
+// In step 2 the form opens in the side panel, so the schema stays in view.
+function editInPanel(collection, id) {
+  state.step = 'check';
+  state.panel = 'details';
+  state.collection = collection;
+  if (id) state.selected = id;
+  state.editing = editorFor(collection, id);
+  render();
+}
+
+// Project data from the menu: a dialog, wherever the user is.
+function openProjectDialog() {
+  const t = ui();
+  const editor = editorFor(PROJECT_META, null);
   const dialog = h('dialog', { class: 'editor' },
-    h('form', { onsubmit: (e) => { e.preventDefault(); save(); } },
-      h('h2', {}, title),
-      form.element,
+    h('form', { onsubmit: (e) => { e.preventDefault(); saveEditor(editor, () => dialog.close()); } },
+      h('h2', {}, editor.title),
+      editor.form.element,
       h('div', { class: 'dialog-actions' },
         h('button', { type: 'button', class: 'secondary', onclick: () => dialog.close() }, t('ui.cancel')),
         h('button', { type: 'submit' }, t('ui.save')))));
@@ -235,11 +319,22 @@ function removeItem(collection, id) {
   }
 }
 
+function selectItem(collection, id) {
+  state.collection = collection;
+  state.selected = id;
+  state.panel = 'details';
+  state.editing = null;
+  render();
+}
+
 function replaceProject(project) {
   if (!window.confirm(ui()('ui.confirmReplace'))) return;
   closePidEntry();
   state.notice = null;
   state.step = 'documents';
+  state.selected = null;
+  state.editing = null;
+  state.checkView = 'schema';
   setProject(project);
 }
 
@@ -249,10 +344,12 @@ async function generate(target) {
   render();
 }
 
+// Open forms are rebuilt in the new language with what has been typed so far.
 function setLanguage(language) {
   state.uiLanguage = language;
   writeLanguage(language);
   if (state.pidEntry) state.pidEntry.form = drawingForm(state.pidEntry.form.value(), state.pidEntry.attachTo);
+  if (state.editing) state.editing = editorFor(state.editing.collection, state.editing.id, state.editing.form.value());
   render();
 }
 
@@ -283,7 +380,7 @@ function header(t, ready) {
     h('details', { class: 'menu' },
       h('summary', {}, t('ui.projectMenu')),
       h('div', { class: 'menu-items' },
-        h('button', { type: 'button', class: 'secondary', onclick: () => openEditor(PROJECT_META, null) }, t('ui.projectMeta')),
+        h('button', { type: 'button', class: 'secondary', onclick: openProjectDialog }, t('ui.projectMeta')),
         h('button', { type: 'button', class: 'secondary', onclick: () => replaceProject(emptyProject(t('ui.newProjectName'))) }, t('ui.newProject')),
         h('button', { type: 'button', class: 'secondary', onclick: () => replaceProject(structuredClone(res.example)) }, t('ui.loadExample')))),
     h('span', { class: 'badge warn', title: t('ui.notSaved') }, t('ui.notSavedBadge')),
@@ -316,7 +413,8 @@ function documentsStep(t, labels, ready) {
     project: state.project, t, labels, readiness: ready,
     onAddPid: () => fileInput.click(),
     onManualPid: () => startPidEntry(),
-    onEditDrawing: (id) => openEditor('drawings', id),
+    onEditDrawing: (id) => startDrawingEdit(id),
+    onFix: applyFix,
     onGoToCheck: () => go('check'),
   });
   if (state.notice) screen.querySelector('.work-column').prepend(noticeBanner(t));
@@ -324,23 +422,44 @@ function documentsStep(t, labels, ready) {
 }
 
 function checkStep(t, labels, ready) {
+  const withFiles = itemsOf(state.project, 'drawings').filter((d) => drawingUrl(d.file));
+  const shown = withFiles.find((d) => d.id === state.drawingId) ?? withFiles[0];
+  const highlight = highlightFrom(state.lototo.doc);
+  const editor = state.editing
+    ? renderEditor({
+      title: state.editing.title, form: state.editing.form, t,
+      onCancel: () => { state.editing = null; render(); },
+      onSave: () => saveEditor(state.editing, () => { state.editing = null; }),
+    })
+    : null;
   return renderCheckView({
-    t, panel: state.panel,
-    onPanel: (panel) => { state.panel = panel; render(); },
-    diagram: renderDiagram({
-      project: state.project, t, labels,
-      highlight: highlightFrom(state.lototo.doc),
-      onSelect: (collection, id) => openEditor(collection, id),
-    }),
-    findings: renderChecks({ project: state.project, schema: res.schema, t, labels }),
-    details: renderRegister({
-      project: state.project, t, labels, collection: state.collection,
-      onSelectCollection: (collection) => { state.collection = collection; render(); },
-      onAdd: (collection) => openEditor(collection, null),
-      onEdit: (collection, id) => openEditor(collection, id),
-      onDelete: removeItem,
-      onEditProject: () => openEditor(PROJECT_META, null),
-    }),
+    project: state.project, t,
+    view: shown ? state.checkView : 'schema',
+    onView: (view) => { state.checkView = view; render(); },
+    drawingChoice: {
+      options: withFiles.map((d) => ({ id: d.id, label: labels[d.id] ?? d.id })),
+      current: shown?.id ?? null,
+      onChoose: (id) => { state.drawingId = id; render(); },
+    },
+    schema: renderDiagram({ project: state.project, t, labels, highlight, selected: state.selected, onSelect: selectItem }),
+    legend: renderLegend({ t, highlight }),
+    viewer: shown ? drawingViewer(shown.file, drawingUrl(shown.file), t) : null,
+    panel: state.panel,
+    onPanel: (panel) => { state.panel = panel; state.editing = null; render(); },
+    panelContent: state.panel === 'details'
+      ? renderDetails({
+        project: state.project, t, labels, collection: state.collection, selected: state.selected, editor,
+        onSelectCollection: (collection) => { state.collection = collection; state.editing = null; render(); },
+        onSelectItem: (collection, id) => { state.selected = id; render(); },
+        onAdd: (collection) => editInPanel(collection, null),
+        onEdit: editInPanel,
+        onDelete: removeItem,
+        onEditProject: () => editInPanel(PROJECT_META, null),
+      })
+      : renderFindings({
+        findings: findings(), t, labels, sideDescriptions: sideDescriptionsOf(state.project),
+        onFix: applyFix, onSelect: selectItem,
+      }),
     canContinue: ready?.lototo.ready === true,
     onNext: () => go('lototo'),
   });
@@ -379,6 +498,10 @@ function render() {
       work,
       h('footer', { class: 'disclaimer' }, t('ui.disclaimer')),
       fileInput);
+    if (state.step === 'documents' && state.pidEntry?.focus) {
+      state.pidEntry.form.focus(state.pidEntry.focus);
+      state.pidEntry.focus = null;
+    }
   } catch (error) {
     showFatal(error);
   }

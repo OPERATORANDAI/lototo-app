@@ -336,3 +336,15 @@ test('an unchecked drawing number from the file name is a warning the approver t
   assert.match(text, /- \*\*WAARSCHUWING\*\* — Tekeningnummer PID-101-001 afgeleid uit bestandsnaam, niet gecontroleerd\./);
   assert.match(text, /Elke waarschuwing moet bij goedkeuring afzonderlijk worden afgevinkt/);
 });
+
+test('missing drawing data is named exactly: field and drawing', async () => {
+  const lototo = await lototoFor('M2');
+  const text = renderLototoMarkdown(lototo, t.nl);
+  assert.match(text, /\*\*FOUT\*\* — [A-Z][a-z -]+ ontbreekt bij tekening PID-101-001\./);
+  const project = loadExample();
+  delete project.drawings[0].revision;
+  const missingRevision = renderLototoMarkdown(await generateLototo(project, 'P-101', schema, { generatedAt: AT }), t.nl);
+  assert.match(missingRevision, /- \*\*FOUT\*\* — Revisie ontbreekt bij tekening PID-101-001\.\n/);
+  const en = renderLototoMarkdown(await generateLototo(project, 'P-101', schema, { generatedAt: AT }), t.en);
+  assert.match(en, /Revision is missing for drawing PID-101-001\./);
+});

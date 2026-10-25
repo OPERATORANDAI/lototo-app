@@ -46,3 +46,10 @@ test('layer roles: every layer has a role; P&ID required for LOTOTO; SOP from SF
   assert.deepEqual(withRole('enriches'), ['hmb', 'hazop', 'alarms', 'interlocks']);
   assert.equal(completeness(loadExample()).canGenerateSop, true);
 });
+
+test('missing drawing data is listed in the order of the form: revision first', () => {
+  const project = loadExample();
+  for (const f of ['revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn']) delete project.drawings[0][f];
+  const { blockers } = outputReadiness(project, schema).lototo;
+  assert.deepEqual(blockers.map((i) => i.params.field), ['revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn']);
+});

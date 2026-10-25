@@ -77,6 +77,10 @@
   "field.asBuiltVerifiedBy": { "nl": "as-built geverifieerd door", "en": "as-built verified by" },
   "field.asBuiltVerifiedOn": { "nl": "as-built geverifieerd op", "en": "as-built verified on" },
   "field.mechanicalLock": { "nl": "mechanische borging", "en": "mechanical lock" },
+  "fieldSubject.revision": { "nl": "Revisie", "en": "Revision" },
+  "fieldSubject.revisionDate": { "nl": "Revisiedatum", "en": "Revision date" },
+  "fieldSubject.asBuiltVerifiedBy": { "nl": "As-built geverifieerd door", "en": "As-built verified by" },
+  "fieldSubject.asBuiltVerifiedOn": { "nl": "As-built geverifieerd op", "en": "As-built verified on" },
 
   "side": { "nl": "zijde", "en": "side" },
   "side.process": { "nl": "proceszijde", "en": "process side" },

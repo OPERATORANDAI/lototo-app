@@ -1,13 +1,14 @@
-// "P&ID toevoegen" with a PDF or image: the drawing on the left as an aid, the drawing data on the
-// right. Without a file the same form is shown on its own. The file is only shown here; nothing
-// is read from it (automatic recognition comes later and will always be followed by a check).
+// Drawing data on the Documents screen, for "P&ID toevoegen" (mode add) and for completing an
+// existing drawing (mode edit). With a PDF or image the drawing is shown on the left as an aid;
+// nothing is read from it (automatic recognition comes later and will always be followed by a
+// check). Without a file the form is shown on its own.
 import { h } from './dom.js';
 import { icon } from './icons.js';
 
 export function renderPidEntry({ project, t, labels, entry, onTarget, onSave, onCancel, onOtherFile }) {
-  const file = entry.upload?.file ?? null;
+  const { mode, file } = entry;
   const drawings = project.drawings ?? [];
-  const targetChoice = file && drawings.length > 0
+  const targetChoice = mode === 'add' && file && drawings.length > 0
     ? h('label', { class: 'field' },
       h('span', { class: 'field-label' }, t('ui.pidEntry.target')),
       h('select', { onchange: (e) => onTarget(e.target.value === '' ? null : e.target.value) },
@@ -18,7 +19,7 @@ export function renderPidEntry({ project, t, labels, entry, onTarget, onSave, on
 
   // The actions stay in view; only the fields scroll.
   const formPanel = h('form', { class: 'panel form-panel', 'aria-labelledby': 'pid-entry-title', onsubmit: (e) => { e.preventDefault(); onSave(); } },
-    h('h2', { id: 'pid-entry-title' }, t('ui.pidEntry.title')),
+    h('h2', { id: 'pid-entry-title' }, mode === 'edit' ? t('ui.pidEntry.editTitle', { number: labels[entry.attachTo] ?? entry.attachTo }) : t('ui.pidEntry.title')),
     h('p', { class: 'muted small' }, t('ui.pidEntry.intro')),
     h('div', { class: 'scroll form-scroll' },
       targetChoice,
@@ -26,24 +27,27 @@ export function renderPidEntry({ project, t, labels, entry, onTarget, onSave, on
       file ? h('p', { class: 'muted small hash' }, t('ui.pidEntry.fileInfo', { name: file.name, sha256: file.sha256 })) : null),
     h('div', { class: 'dialog-actions' },
       h('button', { type: 'button', class: 'secondary', onclick: onCancel }, t('ui.cancel')),
-      h('button', { type: 'submit' }, t('ui.pidEntry.save'))));
+      h('button', { type: 'submit' }, t(mode === 'edit' ? 'ui.save' : 'ui.pidEntry.save'))));
 
-  if (!file) {
-    return h('main', { class: 'work pid-entry' },
-      h('div', { class: 'banner info', role: 'status' }, icon('info'), h('span', {}, t('ui.pidEntry.noFile'))),
-      h('div', { class: 'split single' }, formPanel));
-  }
+  const otherFile = h('button', { type: 'button', class: 'secondary small', onclick: onOtherFile },
+    t(file ? 'ui.upload.other' : 'ui.upload.attach'));
+  let message;
+  if (mode === 'add') message = file ? t('ui.upload.drawing', { name: file.name }) : t('ui.pidEntry.noFile');
+  else if (!file) message = t('ui.pidEntry.editNoFile');
+  else if (!entry.viewerUrl) message = t('ui.pidEntry.fileNotIncluded', { name: file.name });
+  else message = t('ui.pidEntry.editWithFile', { name: file.name });
+
+  const banner = h('div', { class: 'banner info', role: 'status' },
+    icon('info'), h('span', {}, message), h('span', { class: 'grow' }), mode === 'add' && !file ? null : otherFile);
   return h('main', { class: 'work pid-entry' },
-    h('div', { class: 'banner info', role: 'status' },
-      icon('info'),
-      h('span', {}, t('ui.upload.drawing', { name: file.name })),
-      h('span', { class: 'grow' }),
-      h('button', { type: 'button', class: 'secondary small', onclick: onOtherFile }, t('ui.upload.other'))),
-    h('div', { class: 'split' }, viewer(file, entry.viewerUrl, t), formPanel));
+    banner,
+    file && entry.viewerUrl
+      ? h('div', { class: 'split' }, drawingViewer(file, entry.viewerUrl, t), formPanel)
+      : h('div', { class: 'split single' }, formPanel));
 }
 
 // The browser's own PDF viewer shows a PDF (with its zoom); an image gets simple zoom buttons.
-function viewer(file, url, t) {
+export function drawingViewer(file, url, t) {
   const title = t('ui.viewer.title', { name: file.name });
   if (file.mediaType === 'application/pdf') {
     return h('section', { class: 'panel viewer' }, h('iframe', { class: 'viewer-frame', src: url, title }));

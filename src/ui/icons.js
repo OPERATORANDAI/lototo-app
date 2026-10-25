@@ -16,6 +16,8 @@ const PATHS = {
   chevron: ['M9 6l6 6-6 6'],
   info: ['M12 11v5', 'M12 8h.01', { circle: { cx: 12, cy: 12, r: 9 } }],
   upload: ['M12 16V4', 'M7 9l5-5 5 5', 'M5 20h14'],
+  edit: ['M4 20h4L19 9l-4-4L4 16z'],
+  trash: ['M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'],
 };
 
 export function icon(name, { size = 18 } = {}) {

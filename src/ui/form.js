@@ -52,7 +52,7 @@ export function createItemForm({ schema, defName, value, project, isNew, t, labe
   }
 
   function row(name, required, control) {
-    return h('label', { class: 'field' },
+    return h('label', { class: 'field', 'data-field': name },
       h('span', { class: 'field-label' }, label(name), required ? h('abbr', { title: t('ui.required') }, ' *') : null),
       control);
   }
@@ -275,6 +275,16 @@ export function createItemForm({ schema, defName, value, project, isNew, t, labe
     },
     showError(message) {
       errorsBox.replaceChildren(h('p', {}, message));
+    },
+    // Brings one field into view and focus, e.g. the missing revision of a drawing.
+    focus(name) {
+      const field = body.querySelector(`[data-field="${CSS.escape(name)}"]`);
+      const control = field?.querySelector('input, select, textarea');
+      if (!control) return false;
+      field.classList.add('attention');
+      control.scrollIntoView({ block: 'center' });
+      control.focus();
+      return true;
     },
   };
 }

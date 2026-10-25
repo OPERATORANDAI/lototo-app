@@ -4,13 +4,13 @@
 // particular equipment is usable is decided only when it is generated. SOP generation does not
 // exist yet; its prerequisite is an SFC or a P&ID.
 import { completeness } from './completeness.js';
-import { ERROR, sortIssues } from './issues.js';
+import { ERROR } from './issues.js';
 import { validateProject } from './validate.js';
 
 export function outputReadiness(project, schema, { fileIssues = [] } = {}) {
   const blockers = [...validateProject(project, schema), ...fileIssues].filter((i) => i.severity === ERROR);
   return {
-    lototo: { ready: blockers.length === 0, blockers: sortIssues(blockers) },
+    lototo: { ready: blockers.length === 0, blockers },
     sop: { available: false, prerequisitesMet: completeness(project).canGenerateSop },
   };
 }
