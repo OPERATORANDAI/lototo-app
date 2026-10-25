@@ -30,7 +30,7 @@ gebruik ervan. De software wordt geleverd zonder enige garantie (zie [LICENSE](L
 
 ## Development
 
-No build step and no dependencies. Requires Node.js 20+ for the tests only.
+No build step and no dependencies. Requires Node.js 22+ for the tests only.
 
 ```sh
 npm test

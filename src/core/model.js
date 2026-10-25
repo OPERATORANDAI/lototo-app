@@ -1,0 +1,32 @@
+// Project file collections and the role each plays in the P&ID graph.
+
+// Collections whose items are graph nodes, mapped to the node kind.
+export const NODE_COLLECTIONS = Object.freeze({
+  equipment: 'equipment',
+  valves: 'valve',
+  blinds: 'blind',
+  junctions: 'junction',
+  terminals: 'terminal',
+});
+
+// Collections whose items hang on a node or line; they are never graph nodes.
+export const ATTACHMENT_COLLECTIONS = Object.freeze({
+  drains: 'drain',
+  vents: 'vent',
+  instruments: 'instrument',
+});
+
+// Every collection whose items carry an id; ids are unique across all of them.
+export const ID_COLLECTIONS = Object.freeze([
+  'drawings',
+  ...Object.keys(NODE_COLLECTIONS),
+  'lines',
+  ...Object.keys(ATTACHMENT_COLLECTIONS),
+  'energySources',
+  'documents',
+]);
+
+// Optional collections may be absent from a project file.
+export function itemsOf(project, collection) {
+  return Array.isArray(project[collection]) ? project[collection] : [];
+}

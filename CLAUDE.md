@@ -135,15 +135,28 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    Reden: zonder aftap/vent is energieloosheid niet aantoonbaar (restdruk ingesloten gas,
    pV = nRT; thermische expansie ingesloten vloeistof). Twee aparte fouten, elk apart te
    overrulen: de aftap leegt (vloeistof), de vent maakt drukloos en laat lucht toe — zonder vent
-   loopt een systeem niet leeg door onderdruk. Alleen te overrulen per doelapparaat met
-   beschreven **alternatieve methode, naam en datum** (`equipment.lotoOverrides`); een overrule
-   blijft als warning met de beschreven methode zichtbaar in de LOTO.
+   loopt een systeem niet leeg door onderdruk. Geldt **per sectie** (zie beslissing 7). Alleen te
+   overrulen per doelapparaat en per sectie met beschreven **alternatieve methode, naam en
+   datum** (`equipment.lotoOverrides.noDrain[]` / `noVent[]`); een overrule blijft als warning
+   met de beschreven methode zichtbaar in de LOTO.
 4. **Roterende apparatuur** (pump, compressor, fan, agitator) zonder energiebron → error;
    energiebron zonder isolatievoorziening → error. **Open eind naar atmosfeer** zonder
    isolatie → warning; naar off-page / battery-limit → error (met volledig pad).
 5. **Warmtewisselaar (en elk apparaat) = één knooppunt** in de MVP: alle aansluitingen intern
    verbonden (conservatief). Aparte zijden via nozzles in een latere `schemaVersion`.
 6. Zie uitgangspunt: elke structuurfout blokkeert elke LOTO.
+7. **Terugslagklep deelt de grens op in secties** (akkoord gebruiker, 2026-10-25).
+   - Secties = de samenhangende delen van de grens (leidingen + knooppunten binnen de grens)
+     als je de terugslagkleppen wegdenkt. Een terugslagklep hoort zelf bij geen enkele sectie.
+   - **Elke sectie heeft een eigen aftap én een eigen vent nodig**; ontbreekt er een → error
+     per sectie (beslissing 3). Aftappen of venten **via een terugslagklep telt niet**: restdruk
+     blijft staan door de openingsdruk, en tegen de stroomrichting in stroomt niets.
+   - Overrule per sectie: `section` = id van een leiding of knooppunt in die sectie, plus
+     methode, naam, datum. Wijst `section` naar een terugslagklep of naar iets buiten de grens
+     van het doelapparaat → error (ongeldige of verouderde overrule).
+   - Basisunit, LOTO P-101: secties {L-103, P-101, L-104} (aftap DR-101, vent VT-103 op het
+     pomphuis) en {L-105} (vent VT-101, aftap DR-103). Faalvarianten M21/M22 in
+     `test/helpers/variants.js`.
 
 **Verbindingsregels (aantal leidingen per element)**
 | element | verwacht | afwijking |
@@ -167,6 +180,9 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
 8. Service worker + printweergave
 
 Na elke stap: tests draaien, commit, stoppen voor controle door de gebruiker.
+
+Faalvarianten van de voorbeeldunit (M1…M29) met verwachte uitkomst staan centraal in
+`test/helpers/variants.js`; nieuwe veiligheidsregels krijgen daar altijd een variant.
 
 ## Tweetaligheid (NL/EN)
 - Geen hardcoded teksten: sleutels + `i18n/nl.json` en `i18n/en.json`.

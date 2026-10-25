@@ -39,10 +39,11 @@
 
     "methodOverride": {
       "type": "object",
-      "description": "Accepted alternative method when a required LOTO element is missing (e.g. no drain inside the envelope)",
-      "required": ["method", "by", "on"],
+      "description": "Accepted alternative method for one section of the isolation envelope that lacks a drain or vent",
+      "required": ["section", "method", "by", "on"],
       "additionalProperties": false,
       "properties": {
+        "section": { "$ref": "#/$defs/id", "description": "Id of any line or node inside the section (not a check valve)" },
         "method": { "type": "string", "minLength": 1, "description": "Described alternative method" },
         "by": { "type": "string", "minLength": 1 },
         "on": { "$ref": "#/$defs/date" }
@@ -94,11 +95,11 @@
         "drawing": { "$ref": "#/$defs/id" },
         "lotoOverrides": {
           "type": "object",
-          "description": "Overrides for the LOTO of this equipment as target; each stays visible as a warning",
+          "description": "Overrides for the LOTO of this equipment as target, one per envelope section; each stays visible as a warning",
           "additionalProperties": false,
           "properties": {
-            "noDrain": { "$ref": "#/$defs/methodOverride" },
-            "noVent":  { "$ref": "#/$defs/methodOverride" }
+            "noDrain": { "type": "array", "items": { "$ref": "#/$defs/methodOverride" } },
+            "noVent":  { "type": "array", "items": { "$ref": "#/$defs/methodOverride" } }
           }
         }
       }

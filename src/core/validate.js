@@ -1,0 +1,224 @@
+// Project validation that runs before any output is generated.
+// Any issue with severity error means: refuse generation, produce no isolation list.
+// See CLAUDE.md "Vastgelegde beslissingen veiligheidslogica".
+import { validateAgainstSchema } from './schema-check.js';
+import { ERROR, WARNING, issue, sortIssues } from './issues.js';
+import { ATTACHMENT_COLLECTIONS, ID_COLLECTIONS, NODE_COLLECTIONS, itemsOf } from './model.js';
+import { ACTUATED_VALVE_TYPES, isOverrideAllowed } from './valve-rules.js';
+
+const PID_REQUIRED_FIELDS = ['revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn'];
+const ATTACHABLE_KINDS = new Set(['equipment', 'junction', 'line']);
+const TAGGED_COLLECTIONS = [
+  ...Object.keys(NODE_COLLECTIONS),
+  ...Object.keys(ATTACHMENT_COLLECTIONS),
+  'energySources',
+];
+
+// Order: schema, then P&ID presence, then P&ID metadata and structure together.
+// The early returns avoid a flood of follow-up errors that would hide the cause.
+export function validateProject(project, schema) {
+  const schemaErrors = validateAgainstSchema(project, schema);
+  if (schemaErrors.length > 0) {
+    return sortIssues(schemaErrors.map((e) => issue(ERROR, 'E_SCHEMA', [], e)));
+  }
+  if (!hasPid(project)) return [issue(ERROR, 'E_NO_PID')];
+  return sortIssues([...checkPidMetadata(project), ...checkDates(project), ...checkStructure(project)]);
+}
+
+function hasPid(project) {
+  const hasNodes = Object.keys(NODE_COLLECTIONS).some((c) => itemsOf(project, c).length > 0);
+  return itemsOf(project, 'drawings').length > 0 && hasNodes;
+}
+
+function checkPidMetadata(project) {
+  const issues = [];
+  for (const drawing of itemsOf(project, 'drawings')) {
+    for (const field of PID_REQUIRED_FIELDS) {
+      if (isBlank(drawing[field])) {
+        issues.push(issue(ERROR, 'E_PID_METADATA_INCOMPLETE', [drawing.id], { field }));
+      }
+    }
+  }
+  return issues;
+}
+
+function* dateFields(project) {
+  for (const d of itemsOf(project, 'drawings')) {
+    yield [d.id, 'revisionDate', d.revisionDate];
+    yield [d.id, 'asBuiltVerifiedOn', d.asBuiltVerifiedOn];
+  }
+  for (const v of itemsOf(project, 'valves')) {
+    yield [v.id, 'isolationOverride.on', v.isolationOverride?.on];
+  }
+  for (const e of itemsOf(project, 'equipment')) {
+    for (const kind of ['noDrain', 'noVent']) {
+      for (const o of e.lotoOverrides?.[kind] ?? []) yield [e.id, `lotoOverrides.${kind}.on`, o.on];
+    }
+  }
+  for (const doc of itemsOf(project, 'documents')) {
+    yield [doc.id, 'approval.on', doc.approval?.on];
+  }
+}
+
+// The schema only checks the YYYY-MM-DD shape; this rejects dates such as 2026-02-30.
+function checkDates(project) {
+  const issues = [];
+  for (const [ref, field, value] of dateFields(project)) {
+    if (value !== undefined && !isCalendarDate(value)) {
+      issues.push(issue(ERROR, 'E_INVALID_DATE', [ref], { field, value }));
+    }
+  }
+  return issues;
+}
+
+function checkStructure(project) {
+  const issues = [];
+  const index = indexIds(project, issues);
+  checkTags(project, issues);
+  checkDrawingRefs(project, index, issues);
+  checkLines(project, index, issues);
+  checkAttachments(project, index, issues);
+  checkEnergySources(project, index, issues);
+  checkValveOverrides(project, issues);
+  checkLotoOverrides(project, index, issues);
+  checkDocuments(project, index, issues);
+  return issues;
+}
+
+// id -> { collection, kind, item }; kind is the node kind, 'line', or the collection name.
+function indexIds(project, issues) {
+  const index = new Map();
+  for (const collection of ID_COLLECTIONS) {
+    const kind = NODE_COLLECTIONS[collection] ?? (collection === 'lines' ? 'line' : collection);
+    for (const item of itemsOf(project, collection)) {
+      const existing = index.get(item.id);
+      if (existing) {
+        issues.push(issue(ERROR, 'E_DUPLICATE_ID', [item.id], {
+          collections: [existing.collection, collection],
+        }));
+      } else {
+        index.set(item.id, { collection, kind, item });
+      }
+    }
+  }
+  return index;
+}
+
+// Tags must be unambiguous in the field, so comparison ignores case and surrounding spaces.
+// Line numbers are exempt: one line number usually spans several segments.
+function checkTags(project, issues) {
+  const seen = new Map();
+  for (const collection of TAGGED_COLLECTIONS) {
+    for (const item of itemsOf(project, collection)) {
+      if (isBlank(item.tag)) continue;
+      const key = item.tag.trim().toUpperCase();
+      const first = seen.get(key);
+      if (first) issues.push(issue(ERROR, 'E_DUPLICATE_TAG', [first, item.id], { tag: item.tag }));
+      else seen.set(key, item.id);
+    }
+  }
+}
+
+function checkDrawingRefs(project, index, issues) {
+  for (const collection of ID_COLLECTIONS) {
+    for (const item of itemsOf(project, collection)) {
+      if (item.drawing === undefined) continue;
+      if (index.get(item.drawing)?.collection !== 'drawings') {
+        issues.push(issue(ERROR, 'E_UNKNOWN_DRAWING', [item.id], { drawing: item.drawing }));
+      }
+    }
+  }
+}
+
+function checkLines(project, index, issues) {
+  for (const line of itemsOf(project, 'lines')) {
+    for (const endpoint of ['from', 'to']) {
+      const target = index.get(line[endpoint]);
+      if (!target) {
+        issues.push(issue(ERROR, 'E_LINE_ENDPOINT_UNKNOWN', [line.id], { endpoint, value: line[endpoint] }));
+      } else if (!Object.hasOwn(NODE_COLLECTIONS, target.collection)) {
+        issues.push(issue(ERROR, 'E_LINE_ENDPOINT_NOT_A_NODE', [line.id], {
+          endpoint, value: line[endpoint], found: target.kind,
+        }));
+      }
+    }
+    if (line.from === line.to) issues.push(issue(ERROR, 'E_LINE_SELF_LOOP', [line.id]));
+  }
+}
+
+// Attachments on a valve are refused: it would be unclear on which side they sit.
+function checkAttachments(project, index, issues) {
+  for (const collection of Object.keys(ATTACHMENT_COLLECTIONS)) {
+    for (const item of itemsOf(project, collection)) {
+      const target = index.get(item.attachedTo);
+      if (!target || !ATTACHABLE_KINDS.has(target.kind)) {
+        issues.push(issue(ERROR, 'E_ATTACHMENT_TARGET_INVALID', [item.id], {
+          attachedTo: item.attachedTo, found: target?.kind ?? null,
+        }));
+      }
+    }
+  }
+}
+
+function checkEnergySources(project, index, issues) {
+  for (const source of itemsOf(project, 'energySources')) {
+    for (const fed of source.feeds) {
+      const target = index.get(fed);
+      const valid =
+        target?.kind === 'equipment' ||
+        (target?.kind === 'valve' && ACTUATED_VALVE_TYPES.includes(target.item.type));
+      if (!valid) {
+        issues.push(issue(ERROR, 'E_ENERGY_FEED_INVALID', [source.id], {
+          feeds: fed, found: target?.kind ?? null,
+        }));
+      }
+    }
+  }
+}
+
+function checkValveOverrides(project, issues) {
+  for (const valve of itemsOf(project, 'valves')) {
+    if (!isOverrideAllowed(valve)) {
+      issues.push(issue(ERROR, 'E_OVERRIDE_NOT_ALLOWED', [valve.id], { type: valve.type }));
+    }
+  }
+}
+
+// Only existence is checked here; whether the section lies inside the envelope of this
+// equipment depends on the isolation result and is checked there.
+function checkLotoOverrides(project, index, issues) {
+  for (const equipment of itemsOf(project, 'equipment')) {
+    for (const kind of ['noDrain', 'noVent']) {
+      for (const override of equipment.lotoOverrides?.[kind] ?? []) {
+        const target = index.get(override.section);
+        const isLineOrNode = target && (target.kind === 'line' || Object.hasOwn(NODE_COLLECTIONS, target.collection));
+        if (!isLineOrNode) {
+          issues.push(issue(ERROR, 'E_OVERRIDE_SECTION_UNKNOWN', [equipment.id], {
+            override: kind, section: override.section,
+          }));
+        }
+      }
+    }
+  }
+}
+
+// A stale document must not block every LOTO, so this is a warning.
+function checkDocuments(project, index, issues) {
+  for (const doc of itemsOf(project, 'documents')) {
+    if (index.get(doc.target)?.kind !== 'equipment') {
+      issues.push(issue(WARNING, 'W_DOCUMENT_TARGET_UNKNOWN', [doc.id], { target: doc.target }));
+    }
+  }
+}
+
+function isBlank(value) {
+  return typeof value !== 'string' || value.trim() === '';
+}
+
+function isCalendarDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}

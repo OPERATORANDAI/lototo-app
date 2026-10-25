@@ -49,12 +49,14 @@
   "drains": [
     { "id": "DR-100", "tag": "DR-100", "attachedTo": "V-101", "destination": "open-drain", "description": "V-101 bottom drain",  "drawing": "PID-101" },
     { "id": "DR-101", "tag": "DR-101", "attachedTo": "P-101", "destination": "open-drain", "description": "P-101 casing drain",  "drawing": "PID-101" },
-    { "id": "DR-102", "tag": "DR-102", "attachedTo": "E-101", "destination": "open-drain", "description": "E-101 process drain", "drawing": "PID-101" }
+    { "id": "DR-102", "tag": "DR-102", "attachedTo": "E-101", "destination": "open-drain", "description": "E-101 process drain", "drawing": "PID-101" },
+    { "id": "DR-103", "tag": "DR-103", "attachedTo": "L-105", "destination": "open-drain", "description": "P-101 discharge drain (between NRV-101 and HV-102)", "drawing": "PID-101" }
   ],
   "vents": [
     { "id": "VT-100", "tag": "VT-100", "attachedTo": "V-101", "destination": "atmosphere", "description": "V-101 top vent",       "drawing": "PID-101" },
     { "id": "VT-101", "tag": "VT-101", "attachedTo": "L-105", "destination": "atmosphere", "description": "P-101 discharge vent", "drawing": "PID-101" },
-    { "id": "VT-102", "tag": "VT-102", "attachedTo": "E-101", "destination": "atmosphere", "description": "E-101 process vent",   "drawing": "PID-101" }
+    { "id": "VT-102", "tag": "VT-102", "attachedTo": "E-101", "destination": "atmosphere", "description": "E-101 process vent",   "drawing": "PID-101" },
+    { "id": "VT-103", "tag": "VT-103", "attachedTo": "P-101", "destination": "atmosphere", "description": "P-101 casing vent",    "drawing": "PID-101" }
   ],
   "instruments": [
     { "id": "PI-101", "tag": "PI-101", "type": "PI", "attachedTo": "L-104", "alarms": [], "interlocks": [], "drawing": "PID-101" }
