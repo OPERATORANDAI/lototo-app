@@ -203,6 +203,8 @@ class Renderer {
   checkText(check) {
     const { t } = this;
     switch (check.check) {
+      case 'storedEnergy':
+        return t('tryOut.storedEnergy', { equipment: this.label(check.equipment) });
       case 'startTest':
         return t(check.motor ? 'tryOut.startTest.motor' : 'tryOut.startTest.other', { equipment: this.label(check.equipment) });
       case 'controlsOff':

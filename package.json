@@ -1,5 +1,5 @@
 {
-  "name": "loto-sop-app",
+  "name": "lototo-sop-app",
   "version": "0.0.0",
   "private": true,
   "description": "Static web app that generates draft LOTOTO (Lock Out, Tag Out, Try Out) and SOP documents from process documentation (P&ID, HMB, HAZOP, alarms, C&E, SFC).",

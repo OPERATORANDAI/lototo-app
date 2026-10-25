@@ -40,7 +40,7 @@ Elk document is een laag; meer lagen = rijkere en veiligere output.
   (kleppen, blinden, breakers), aftap- en ventpunten, drukloos maken / afkoelen, geraakte
   interlocks en alarmen, en een verplichte try-out met aftekening (beslissing 11).
   "LOTO" elders in dit document betekent deze LOTOTO-uitvoer. In code heet het `lototo`; de
-  repositorynaam `loto-sop-app` blijft.
+  repository heet `lototo-sop-app` (hernoemd 2026-10-25).
 - **Concept-SOP**: stappen uit SFC, met waarschuwingen uit HAZOP/alarmen/interlocks
 - Altijd status **CONCEPT** tot goedkeuring door een bevoegd persoon (naam, datum)
 - Export: print/PDF-vriendelijke weergave, projectbestand (JSON)
@@ -206,9 +206,13 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
       "bedieningsschakelaar terug op 0/uit"**, en "bij twijfel spanningsloosheidsmeting door een
       bevoegd persoon (NEN 3140)" (uitgevoerd / niet nodig);
     - andere aandrijving (pneumatisch, hydraulisch, …): startproef en bedieningsschakelaar terug
-      op 0/uit, zonder NEN 3140-regel (invulling Claude, ter controle);
-    - **druk** (per sectie): drukmeter binnen de sectie op 0, vent open zonder uitstroming (ook
-      via open eind of alternatieve methode; zonder drukmeter wordt dat vermeld);
+      op 0/uit, zonder NEN 3140-regel (akkoord). Bij pneumatische of hydraulische aandrijving
+      (ook naast een elektrische) eerst **opgeslagen energie drukloos maken (accumulator,
+      luchtbuffervat) vóór de startproef**;
+    - **druk** (per sectie, akkoord): drukmeter binnen de sectie op 0, vent open zonder
+      uitstroming (ook via open eind of alternatieve methode). In een sectie **zonder drukmeter**
+      de waarschuwing "controleer dat de vent niet verstopt is; geen uitstroming bewijst niet dat
+      het systeem drukloos is";
     - **temperatuur**: alle apparatuur en leidingen binnen de grens afgekoeld (altijd opgenomen,
       ook zonder HMB).
 
@@ -233,7 +237,8 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
   8. per sectie aftappen (met vent open)
   9. **Try Out** (beslissing 11): verplichte stap met aftektabel per energiesoort
   10. aftappen naar een gesloten header sluiten en borgen (beslissing 10); overige vents en
-      aftappen open houden tijdens het werk.
+      aftappen open houden tijdens het werk. Reden (in de stap vermeld): een isolatieklep kan
+      doorslaan; een open aftap/vent maakt lekkage zichtbaar en voorkomt drukopbouw.
 - Een LOTO met een fout krijgt **geen stappen**, alleen meldingen en de analysetabellen met de
   banner NIET BRUIKBAAR. Een geweigerde LOTO bevat alleen meldingen.
 - Invoerhash: SHA-256 over canonieke JSON van het project, zonder `documents`. Volgorde van
@@ -282,6 +287,10 @@ basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
 - Dubbele afsluiting met tussenaftap (double block & bleed) op basis van medium/druk uit HMB.
 - Nozzles per aansluiting (verfijning van de zijden uit beslissing 5).
 - Afvinken van warnings bij goedkeuring vastleggen in het projectbestand.
+- **Opheffen van de LOTOTO** (vrijgave na het werk), in deze volgorde: alle persoonlijke sloten
+  verwijderd → vents en aftappen sluiten → isolatiepunten openen in de juiste volgorde → breaker
+  in → bedieningsschakelaar controleren.
+- **Persoonlijk slot per werknemer**: elke werknemer brengt een eigen slot aan (groepsvergrendeling).
 
 ## Werkwijze voor Claude
 - Eerst een plan voorleggen en akkoord vragen, dan pas bouwen.

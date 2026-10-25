@@ -161,7 +161,8 @@ test('Try Out electrical: start test, directly followed by control switch back t
 test('Try Out pressure: per section, gauge at 0 and vent open without discharge', async () => {
   const text = renderLototoMarkdown(await lototoFor(null, 'P-101'), t.nl);
   assert.match(text, /\| druk \| Sectie 1: drukmeter PI-101 op 0; VT-103 open zonder uitstroming\. \|/);
-  assert.match(text, /\| druk \| Sectie 2: VT-101 open zonder uitstroming \(geen drukmeter in deze sectie\)\. \|/);
+  assert.match(text, /\| druk \| Sectie 2: VT-101 open zonder uitstroming\. ⚠ Geen drukmeter in deze sectie: controleer dat de vent niet verstopt is; geen uitstroming bewijst niet dat het systeem drukloos is\. \|/);
+  assert.doesNotMatch(text.split('\n').find((l) => l.includes('Sectie 1: drukmeter')), /verstopt/, 'only sections without a gauge get the warning');
 });
 
 test('Try Out temperature: every equipment inside the envelope cooled down', async () => {
@@ -230,7 +231,26 @@ test('pneumatically driven equipment: start test and controls off, no NEN 3140 c
   motor.isolationDevice = { type: 'valve', tag: 'IA-101-V1', location: 'Air header' };
   const lototo = await generateLototo(project, 'P-101', schema, { generatedAt: AT });
   const checks = lototo.steps.find((s) => s.kind === 'tryOut').checks.filter((c) => c.equipment === 'P-101' && c.check !== 'cooled');
-  assert.deepEqual(checks.map((c) => `${c.energy} ${c.check}`), ['pneumatic startTest', 'pneumatic controlsOff']);
+  assert.deepEqual(checks.map((c) => `${c.energy} ${c.check}`), ['pneumatic storedEnergy', 'pneumatic startTest', 'pneumatic controlsOff']);
+  assert.match(renderLototoMarkdown(lototo, t.nl), /\| 11\.1 \| pneumatisch \| Opgeslagen energie van P-101 drukloos maken \(accumulator, luchtbuffervat\) vóór de startproef\. \|/);
+});
+
+test('electrically driven equipment with a hydraulic system: release stored energy before the start test', async () => {
+  const project = loadExample();
+  project.energySources.push({
+    id: 'ES-102', tag: 'HPU-101', kind: 'hydraulic', feeds: ['P-101'],
+    isolationDevice: { type: 'valve', tag: 'HPU-101-V1', location: 'Hydraulic power unit' },
+  });
+  const lototo = await generateLototo(project, 'P-101', schema, { generatedAt: AT });
+  const checks = lototo.steps.find((s) => s.kind === 'tryOut').checks.filter((c) => c.equipment === 'P-101' && c.check !== 'cooled');
+  assert.deepEqual(checks.map((c) => `${c.energy} ${c.check}`), [
+    'hydraulic storedEnergy', 'electrical startTest', 'electrical controlsOff', 'electrical voltageTest',
+  ]);
+});
+
+test('keep open: the reason names a passing isolation valve, visible leakage and pressure build-up', async () => {
+  const text = renderLototoMarkdown(await lototoFor(null, 'P-101'), t.nl);
+  assert.match(text, /Houd de vents en aftappen open zolang er gewerkt wordt\. Reden: een isolatieklep kan doorslaan; een open aftap\/vent maakt lekkage zichtbaar en voorkomt drukopbouw/);
 });
 
 test('every base target and every variant renders in nl and en, with identical tags', async () => {

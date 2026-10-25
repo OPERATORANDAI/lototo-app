@@ -15,6 +15,8 @@ const PATH_ISSUES = new Set(['E_PSV_OUTLET_NOT_ISOLATED', 'E_UNISOLATED_PATH']);
 const SECTION_FOLLOW_UP_ISSUES = new Set(['E_NO_DRAIN', 'E_NO_VENT']);
 const OVERRIDE_ISSUES = { W_NO_DRAIN_OVERRIDDEN: 'noDrain', W_NO_VENT_OVERRIDDEN: 'noVent' };
 const MOTOR_DRIVEN_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator']);
+// Drives that can keep stored energy after isolation (accumulator, air receiver).
+const STORED_ENERGY_KINDS = ['pneumatic', 'hydraulic'];
 
 export async function generateLototo(project, targetId, schema, { generatedAt }) {
   const isolation = generateIsolation(project, targetId, schema);
@@ -148,6 +150,10 @@ function tryOutChecks(lototo, powered, equipmentSources, index) {
     const kinds = equipmentSources.filter((s) => s.feeds.includes(equipment)).map((s) => s.kind);
     const energy = kinds.includes('electrical') ? 'electrical' : kinds[0];
     const motor = MOTOR_DRIVEN_EQUIPMENT.has(index.get(equipment).item.type);
+    // Stored energy is released before the start test, or the test proves nothing.
+    for (const kind of STORED_ENERGY_KINDS.filter((k) => kinds.includes(k))) {
+      checks.push({ energy: kind, check: 'storedEnergy', equipment });
+    }
     checks.push({ energy, check: 'startTest', equipment, motor });
     checks.push({ energy, check: 'controlsOff', equipment });
     if (energy === 'electrical') checks.push({ energy, check: 'voltageTest', equipment });
