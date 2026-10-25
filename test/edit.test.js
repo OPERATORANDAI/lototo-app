@@ -1,0 +1,93 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EditError, deleteItem, emptyProject, findItem, referencesTo, renameId, saveItem, suggestId } from '../src/core/edit.js';
+import { validateProject } from '../src/core/validate.js';
+import { loadExample, schema } from './helpers/project.js';
+
+const errorCode = (fn) => {
+  try {
+    fn();
+  } catch (e) {
+    assert.ok(e instanceof EditError, e.message);
+    return e.code;
+  }
+  assert.fail('expected an EditError');
+};
+
+test('empty project has every collection and fails validation only on the missing P&ID', () => {
+  const issues = validateProject(emptyProject('New'), schema);
+  assert.deepEqual(issues.map((i) => i.code), ['E_NO_PID']);
+});
+
+test('references to an id are found in every reference field', () => {
+  const project = loadExample();
+  project.equipment[1].lototoOverrides = { noVent: [{ section: 'L-104', method: 'm', by: 'b', on: '2026-10-01' }] };
+  assert.deepEqual(referencesTo(project, 'P-101'), [
+    { collection: 'lines', id: 'L-103', field: 'to' },
+    { collection: 'lines', id: 'L-104', field: 'from' },
+    { collection: 'drains', id: 'DR-101', field: 'attachedTo' },
+    { collection: 'vents', id: 'VT-103', field: 'attachedTo' },
+    { collection: 'energySources', id: 'ES-101', field: 'feeds' },
+  ]);
+  assert.deepEqual(referencesTo(project, 'L-104').map((r) => `${r.id} ${r.field}`), ['PI-101 attachedTo', 'P-101 lototoOverrides.noVent.section']);
+  assert.equal(referencesTo(project, 'PID-101').length, 3 + 7 + 4 + 13 + 5 + 5 + 1);
+});
+
+test('renaming an id updates every reference and keeps the project valid', () => {
+  const project = renameId(loadExample(), 'P-101', 'P-101A');
+  assert.equal(findItem(project, 'P-101'), null);
+  assert.equal(findItem(project, 'P-101A').collection, 'equipment');
+  assert.deepEqual(referencesTo(project, 'P-101A').length, 5);
+  assert.deepEqual(validateProject(project, schema), []);
+  assert.equal(findItem(loadExample(), 'P-101').item.id, 'P-101', 'input untouched');
+});
+
+test('renaming refuses a taken or invalid id', () => {
+  assert.equal(errorCode(() => renameId(loadExample(), 'P-101', 'V-101')), 'E_EDIT_ID_TAKEN');
+  assert.equal(errorCode(() => renameId(loadExample(), 'P-101', 'P 101')), 'E_EDIT_ID_INVALID');
+  assert.equal(errorCode(() => renameId(loadExample(), 'X-1', 'X-2')), 'E_EDIT_NOT_FOUND');
+});
+
+test('adding an item: id must be free and valid', () => {
+  const project = saveItem(loadExample(), 'valves', { id: 'HV-199', tag: 'HV-199', type: 'manual', drawing: 'PID-101' });
+  assert.equal(findItem(project, 'HV-199').collection, 'valves');
+  assert.equal(errorCode(() => saveItem(project, 'valves', { id: 'P-101', tag: 'X', type: 'manual', drawing: 'PID-101' })), 'E_EDIT_ID_TAKEN');
+  assert.equal(errorCode(() => saveItem(project, 'valves', { id: '', tag: 'X' })), 'E_EDIT_ID_INVALID');
+  assert.equal(errorCode(() => saveItem(project, 'documents', { id: 'D-1' })), 'E_EDIT_COLLECTION');
+});
+
+test('editing an item, including a changed id', () => {
+  const p = loadExample();
+  const pump = { ...findItem(p, 'P-101').item, id: 'P-201', tag: 'P-201', description: 'Renamed pump' };
+  const next = saveItem(p, 'equipment', pump, 'P-101');
+  assert.equal(findItem(next, 'P-201').item.description, 'Renamed pump');
+  assert.equal(next.lines.find((l) => l.id === 'L-103').to, 'P-201');
+  assert.deepEqual(validateProject(next, schema), []);
+  assert.equal(errorCode(() => saveItem(p, 'valves', pump, 'P-101')), 'E_EDIT_NOT_FOUND');
+});
+
+test('delete is refused while the item is referenced, and lists the referrers', () => {
+  const p = loadExample();
+  let error;
+  try {
+    deleteItem(p, 'equipment', 'P-101');
+  } catch (e) {
+    error = e;
+  }
+  assert.equal(error.code, 'E_EDIT_IN_USE');
+  assert.deepEqual(error.params.refs.map((r) => r.id), ['L-103', 'L-104', 'DR-101', 'VT-103', 'ES-101']);
+});
+
+test('delete of an unreferenced item', () => {
+  const p = deleteItem(loadExample(), 'instruments', 'PI-101');
+  assert.equal(findItem(p, 'PI-101'), null);
+  assert.equal(errorCode(() => deleteItem(p, 'instruments', 'PI-101')), 'E_EDIT_NOT_FOUND');
+});
+
+test('suggested id comes from the tag and is unique', () => {
+  const p = loadExample();
+  assert.equal(suggestId(p, 'HV-199'), 'HV-199');
+  assert.equal(suggestId(p, 'P-101'), 'P-101-2');
+  assert.equal(suggestId(p, ' 2"-P 109 '), '2-P-109');
+  assert.equal(suggestId(p, ''), 'item');
+});

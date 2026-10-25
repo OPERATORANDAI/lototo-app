@@ -1,0 +1,137 @@
+// Editing operations used by the tag register and the P&ID editor.
+// Pure: every operation returns a new project. Nothing is ever left dangling silently: a
+// rename updates every reference, and a delete that would orphan references is refused with
+// the list of items that still use the id.
+import { ID_COLLECTIONS, itemsOf } from './model.js';
+
+export const EDITABLE_COLLECTIONS = Object.freeze([
+  'drawings', 'equipment', 'valves', 'blinds', 'junctions', 'terminals',
+  'lines', 'drains', 'vents', 'instruments', 'energySources',
+]);
+
+// Schema definition that describes the items of each collection.
+export const COLLECTION_DEFS = Object.freeze({
+  drawings: 'drawing',
+  equipment: 'equipment',
+  valves: 'valve',
+  blinds: 'blind',
+  junctions: 'junction',
+  terminals: 'terminal',
+  lines: 'line',
+  drains: 'attachmentPoint',
+  vents: 'attachmentPoint',
+  instruments: 'instrument',
+  energySources: 'energySource',
+});
+
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+
+export class EditError extends Error {
+  constructor(code, params = {}) {
+    super(`${code} ${JSON.stringify(params)}`);
+    this.code = code;
+    this.params = params;
+  }
+}
+
+export function emptyProject(name) {
+  return {
+    schemaVersion: 1,
+    project: { name },
+    drawings: [], equipment: [], valves: [], blinds: [], junctions: [], terminals: [],
+    lines: [], drains: [], vents: [], instruments: [], energySources: [], documents: [],
+  };
+}
+
+export function findItem(project, id) {
+  for (const collection of ID_COLLECTIONS) {
+    const item = itemsOf(project, collection).find((i) => i.id === id);
+    if (item) return { collection, item };
+  }
+  return null;
+}
+
+// Every place where one item refers to another by id, as a readable and writable slot.
+function* referenceSlots(project) {
+  for (const collection of ID_COLLECTIONS) {
+    for (const item of itemsOf(project, collection)) {
+      if (item.drawing !== undefined) yield slot(collection, item, 'drawing', item, 'drawing');
+    }
+  }
+  for (const line of itemsOf(project, 'lines')) {
+    yield slot('lines', line, 'from', line, 'from');
+    yield slot('lines', line, 'to', line, 'to');
+  }
+  for (const collection of ['drains', 'vents', 'instruments']) {
+    for (const item of itemsOf(project, collection)) yield slot(collection, item, 'attachedTo', item, 'attachedTo');
+  }
+  for (const source of itemsOf(project, 'energySources')) {
+    for (let i = 0; i < (source.feeds ?? []).length; i++) yield slot('energySources', source, 'feeds', source.feeds, i);
+  }
+  for (const equipment of itemsOf(project, 'equipment')) {
+    for (const kind of ['noDrain', 'noVent']) {
+      for (const override of equipment.lototoOverrides?.[kind] ?? []) {
+        yield slot('equipment', equipment, `lototoOverrides.${kind}.section`, override, 'section');
+      }
+    }
+  }
+  for (const doc of itemsOf(project, 'documents')) yield slot('documents', doc, 'target', doc, 'target');
+}
+
+function slot(collection, item, field, holder, key) {
+  return { collection, item, field, get: () => holder[key], set: (value) => { holder[key] = value; } };
+}
+
+export function referencesTo(project, id) {
+  return [...referenceSlots(project)]
+    .filter((s) => s.get() === id && s.item.id !== id)
+    .map((s) => ({ collection: s.collection, id: s.item.id, field: s.field }));
+}
+
+export function renameId(project, oldId, newId) {
+  if (oldId === newId) return project;
+  if (!ID_PATTERN.test(newId)) throw new EditError('E_EDIT_ID_INVALID', { id: newId });
+  if (findItem(project, newId)) throw new EditError('E_EDIT_ID_TAKEN', { id: newId });
+  const next = structuredClone(project);
+  const found = findItem(next, oldId);
+  if (!found) throw new EditError('E_EDIT_NOT_FOUND', { id: oldId });
+  for (const s of referenceSlots(next)) if (s.get() === oldId) s.set(newId);
+  found.item.id = newId;
+  return next;
+}
+
+// Adds an item (originalId null) or replaces it; a changed id is renamed everywhere first.
+export function saveItem(project, collection, item, originalId = null) {
+  if (!EDITABLE_COLLECTIONS.includes(collection)) throw new EditError('E_EDIT_COLLECTION', { collection });
+  if (!ID_PATTERN.test(item.id ?? '')) throw new EditError('E_EDIT_ID_INVALID', { id: item.id ?? '' });
+
+  if (originalId === null) {
+    if (findItem(project, item.id)) throw new EditError('E_EDIT_ID_TAKEN', { id: item.id });
+    const next = structuredClone(project);
+    next[collection] = [...itemsOf(next, collection), structuredClone(item)];
+    return next;
+  }
+  const existing = findItem(project, originalId);
+  if (!existing || existing.collection !== collection) throw new EditError('E_EDIT_NOT_FOUND', { id: originalId });
+  const next = renameId(project, originalId, item.id);
+  next[collection] = next[collection].map((i) => (i.id === item.id ? structuredClone(item) : i));
+  return next;
+}
+
+export function deleteItem(project, collection, id) {
+  const existing = findItem(project, id);
+  if (!existing || existing.collection !== collection) throw new EditError('E_EDIT_NOT_FOUND', { id });
+  const refs = referencesTo(project, id);
+  if (refs.length > 0) throw new EditError('E_EDIT_IN_USE', { id, refs });
+  const next = structuredClone(project);
+  next[collection] = next[collection].filter((i) => i.id !== id);
+  return next;
+}
+
+// Free id derived from a tag: invalid characters become "-", a suffix makes it unique.
+export function suggestId(project, tag) {
+  const base =
+    String(tag ?? '').trim().replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/-{2,}/g, '-').replace(/^[^A-Za-z0-9]+/, '') || 'item';
+  if (!findItem(project, base)) return base;
+  for (let n = 2; ; n++) if (!findItem(project, `${base}-${n}`)) return `${base}-${n}`;
+}

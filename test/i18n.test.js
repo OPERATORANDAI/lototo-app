@@ -84,3 +84,32 @@ test('language is taken from the browser preference, falling back to English', (
   assert.equal(pickLanguage(undefined), 'en');
   assert.equal(pickLanguage(['fr'], 'nl'), 'nl');
 });
+
+test('every schema property has a form label in every language', () => {
+  const names = new Set();
+  const walk = (node) => {
+    for (const [name, child] of Object.entries(node.properties ?? {})) {
+      names.add(name);
+      walk(child);
+    }
+    if (node.items) walk(node.items);
+  };
+  Object.values(schema.$defs).forEach(walk);
+  assert.ok(names.size > 50, `found only ${names.size} property names`);
+  for (const name of names) {
+    for (const language of SUPPORTED_LANGUAGES) assert.ok(messages[language][`ui.field.${name}`], `${language}: ui.field.${name}`);
+  }
+});
+
+test('the UI uses only keys that exist', () => {
+  const dir = new URL('../src/ui/', import.meta.url);
+  const used = new Set();
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+    const source = readFileSync(new URL(file, dir), 'utf8');
+    for (const match of source.matchAll(/t\('((?:ui|lototo)\.[A-Za-z.]+)'/g)) used.add(match[1]);
+  }
+  assert.ok(used.size > 30, `found only ${used.size} keys`);
+  for (const key of used) {
+    for (const language of SUPPORTED_LANGUAGES) assert.ok(messages[language][key], `${language}: ${key}`);
+  }
+});

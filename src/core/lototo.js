@@ -59,6 +59,7 @@ export function buildLototo(project, isolation, { generatedAt, inputHash }) {
   );
   const lototo = {
     ...doc,
+    envelope: isolation.envelope,
     envelopeEquipment: [...envelopeEquipment].sort((a, b) => targetFirst(a, b, isolation.target)),
     isolationPoints,
     energySources,
@@ -228,7 +229,7 @@ function indexItems(project) {
 }
 
 // Display label per id: the plant tag (never translated), the line number, or the id.
-function labelsOf(project) {
+export function labelsOf(project) {
   const labels = {};
   for (const collection of ID_COLLECTIONS) {
     for (const item of itemsOf(project, collection)) {

@@ -31,7 +31,15 @@ gebruik ervan. De software wordt geleverd zonder enige garantie (zie [LICENSE](L
 
 ## Development
 
-No build step and no dependencies. Requires Node.js 22+ for the tests only.
+No build step and no dependencies. Node.js 22+ is only needed for development.
+
+Run the app locally (ES modules do not load from `file://`), then open http://localhost:8000/:
+
+```sh
+npm start
+```
+
+Run the tests:
 
 ```sh
 npm test

@@ -72,6 +72,8 @@ Elk document is een laag; meer lagen = rijkere en veiligere output.
 - AI optioneel, later: koppeling met lokale Ollama (localhost) of model in browser (WebGPU).
   De kern werkt volledig zonder AI.
 - Tests: `node --test` voor alle logica (vooral isolatie-algoritme). Node alleen voor ontwikkeling.
+- Lokaal bekijken: `npm start` (= `node scripts/serve.js`) → http://localhost:8000/. ES-modules
+  laden niet via `file://`. De server luistert alleen op 127.0.0.1 en serveert geen dot-bestanden.
 
 ## Datamodel (uitgangspunt, mag verfijnd worden)
 - `Project` — installatie, metadata, aanwezige lagen
@@ -262,8 +264,18 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
 1. Skelet, `package.json`, schema, voorbeeldunit
 2. `validate.js` + `graph.js` met tests
 3. `isolation.js` met alle faalgevallen
-4. `loto.js` + i18n
-5. Tagregister + eenvoudige P&ID-editor
+4. `lototo.js` + i18n
+5. Tagregister + eenvoudige P&ID-editor (klaar). Keuzes:
+   - Formulieren worden afgeleid uit `schema/project.schema.json` (`src/ui/form.js`); keuzelijsten
+     voor verwijzingen komen uit het project. Zijde-velden verschijnen alleen bij een apparaat
+     met zijden.
+   - Bewerken via `src/core/edit.js` (puur, getest): id hernoemen werkt alle verwijzingen bij;
+     verwijderen van iets waarnaar verwezen wordt, wordt **geweigerd** met de lijst verwijzers.
+   - Het P&ID-schema is een automatisch ingedeelde **weergave** van de topologie (geen
+     tekenprogramma); klikken opent het bewerkformulier; een gegenereerde LOTOTO wordt
+     gemarkeerd (grens en isolatiepunten).
+   - Het controlepaneel toont live `validateProject` en de volledigheidsmeter.
+   - Wijzigingen worden nog niet bewaard (stap 6); de UI meldt dat zichtbaar.
 6. IndexedDB + JSON-export/import
 7. DEXPI-import
 8. Service worker + printweergave

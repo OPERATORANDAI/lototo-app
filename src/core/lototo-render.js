@@ -7,6 +7,12 @@ export function renderLototoMarkdown(doc, t) {
   return r.render();
 }
 
+// One issue as plain text, e.g. for the live check panel of the editor.
+export function formatIssue(issue, { labels, sections = [] }, t) {
+  const r = new Renderer({ labels, sections }, t);
+  return { severity: t(`term.severity.${issue.severity}`), message: r.issueMessage(issue) };
+}
+
 class Renderer {
   constructor(doc, t) {
     this.doc = doc;
@@ -307,10 +313,13 @@ class Renderer {
   }
 
   issueText(issue) {
-    const { t } = this;
+    return `**${this.t(`term.severity.${issue.severity}`)}** — ${this.issueMessage(issue)}`;
+  }
+
+  issueMessage(issue) {
     const params = { refs: this.refs(issue.refs) };
     for (const [key, value] of Object.entries(issue.params ?? {})) params[key] = this.param(key, value);
-    return `**${t(`term.severity.${issue.severity}`)}** — ${t(`issue.${issue.code}`, params)}`;
+    return this.t(`issue.${issue.code}`, params);
   }
 
   param(key, value) {
