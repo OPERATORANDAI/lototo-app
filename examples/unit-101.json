@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "project": { "name": "Example unit 101", "site": "Demo site", "unit": "101", "outputLanguage": "nl" },
+  "drawings": [
+    {
+      "id": "PID-101", "number": "PID-101-001", "title": "Feed drum, feed pump and feed cooler",
+      "revision": "C", "revisionDate": "2026-09-14",
+      "asBuiltVerifiedBy": "Demo Verifier", "asBuiltVerifiedOn": "2026-09-20",
+      "partial": true, "source": "manual"
+    }
+  ],
+  "equipment": [
+    { "id": "V-101", "tag": "V-101", "type": "vessel",         "description": "Feed drum",                   "drawing": "PID-101" },
+    { "id": "P-101", "tag": "P-101", "type": "pump",           "description": "Feed pump (centrifugal)",     "drawing": "PID-101" },
+    { "id": "E-101", "tag": "E-101", "type": "heat-exchanger", "description": "Feed cooler (cooling water)", "drawing": "PID-101" }
+  ],
+  "valves": [
+    { "id": "HV-100",  "tag": "HV-100",  "type": "manual", "body": "gate",      "description": "V-101 inlet isolation",          "drawing": "PID-101" },
+    { "id": "HV-101",  "tag": "HV-101",  "type": "manual", "body": "ball",      "description": "P-101 suction isolation",        "drawing": "PID-101" },
+    { "id": "NRV-101", "tag": "NRV-101", "type": "check",                       "description": "P-101 discharge check valve",    "drawing": "PID-101" },
+    { "id": "HV-102",  "tag": "HV-102",  "type": "manual", "body": "gate",      "description": "P-101 discharge isolation",      "drawing": "PID-101" },
+    { "id": "HV-103",  "tag": "HV-103",  "type": "manual", "body": "gate",      "description": "E-101 process outlet isolation", "drawing": "PID-101" },
+    { "id": "HV-104",  "tag": "HV-104",  "type": "manual", "body": "butterfly", "description": "E-101 cooling water supply",     "drawing": "PID-101" },
+    { "id": "HV-105",  "tag": "HV-105",  "type": "manual", "body": "butterfly", "description": "E-101 cooling water return",     "drawing": "PID-101" }
+  ],
+  "blinds": [],
+  "junctions": [],
+  "terminals": [
+    { "id": "OPC-01", "tag": "OPC-01", "kind": "off-page",      "connectsTo": "Feed from unit 100",          "drawing": "PID-101" },
+    { "id": "OPC-02", "tag": "OPC-02", "kind": "off-page",      "connectsTo": "Product to unit 200",         "drawing": "PID-101" },
+    { "id": "BL-CWS", "tag": "BL-CWS", "kind": "battery-limit", "connectsTo": "Cooling water supply header", "drawing": "PID-101" },
+    { "id": "BL-CWR", "tag": "BL-CWR", "kind": "battery-limit", "connectsTo": "Cooling water return header", "drawing": "PID-101" }
+  ],
+  "lines": [
+    { "id": "L-100", "tag": "2\"-P-100",  "from": "OPC-01",  "to": "HV-100",  "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-101", "tag": "2\"-P-101",  "from": "HV-100",  "to": "V-101",   "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-102", "tag": "3\"-P-102",  "from": "V-101",   "to": "HV-101",  "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-103", "tag": "3\"-P-103",  "from": "HV-101",  "to": "P-101",   "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-104", "tag": "2\"-P-104",  "from": "P-101",   "to": "NRV-101", "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-105", "tag": "2\"-P-105",  "from": "NRV-101", "to": "HV-102",  "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-106", "tag": "2\"-P-106",  "from": "HV-102",  "to": "E-101",   "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-107", "tag": "2\"-P-107",  "from": "E-101",   "to": "HV-103",  "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-108", "tag": "2\"-P-108",  "from": "HV-103",  "to": "OPC-02",  "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-109", "tag": "4\"-CW-109", "from": "BL-CWS",  "to": "HV-104",  "medium": "cooling water",  "drawing": "PID-101" },
+    { "id": "L-110", "tag": "4\"-CW-110", "from": "HV-104",  "to": "E-101",   "medium": "cooling water",  "drawing": "PID-101" },
+    { "id": "L-111", "tag": "4\"-CW-111", "from": "E-101",   "to": "HV-105",  "medium": "cooling water",  "drawing": "PID-101" },
+    { "id": "L-112", "tag": "4\"-CW-112", "from": "HV-105",  "to": "BL-CWR",  "medium": "cooling water",  "drawing": "PID-101" }
+  ],
+  "drains": [
+    { "id": "DR-100", "tag": "DR-100", "attachedTo": "V-101", "destination": "open-drain", "description": "V-101 bottom drain",  "drawing": "PID-101" },
+    { "id": "DR-101", "tag": "DR-101", "attachedTo": "P-101", "destination": "open-drain", "description": "P-101 casing drain",  "drawing": "PID-101" },
+    { "id": "DR-102", "tag": "DR-102", "attachedTo": "E-101", "destination": "open-drain", "description": "E-101 process drain", "drawing": "PID-101" }
+  ],
+  "vents": [
+    { "id": "VT-100", "tag": "VT-100", "attachedTo": "V-101", "destination": "atmosphere", "description": "V-101 top vent",       "drawing": "PID-101" },
+    { "id": "VT-101", "tag": "VT-101", "attachedTo": "L-105", "destination": "atmosphere", "description": "P-101 discharge vent", "drawing": "PID-101" },
+    { "id": "VT-102", "tag": "VT-102", "attachedTo": "E-101", "destination": "atmosphere", "description": "E-101 process vent",   "drawing": "PID-101" }
+  ],
+  "instruments": [
+    { "id": "PI-101", "tag": "PI-101", "type": "PI", "attachedTo": "L-104", "alarms": [], "interlocks": [], "drawing": "PID-101" }
+  ],
+  "energySources": [
+    {
+      "id": "ES-101", "tag": "M-101", "kind": "electrical", "feeds": ["P-101"], "rating": "400 V",
+      "isolationDevice": { "type": "breaker", "tag": "MCC-1-3A", "location": "MCC-1, compartment 3A" }
+    }
+  ],
+  "documents": []
+}

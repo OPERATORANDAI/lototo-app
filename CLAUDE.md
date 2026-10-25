@@ -1,0 +1,185 @@
+# LOTO/SOP-generator — projectbrief
+
+Open-source webapp die uit de procesdocumentatie van een installatie automatisch
+**concept-LOTO's** en **concept-SOP's** genereert. Bruikbaar voor elk procesbedrijf:
+elk bedrijf voert zijn eigen installatie in. Niet commercieel. Licentie: MIT.
+
+## Doelgroep
+- Procesbedrijven van elke omvang (ook klein, zonder dure engineeringsoftware)
+- Operators, wachtchefs, procestechnologen, veiligheidskundigen
+- Opleiders (laten zien hoe procesdocumenten samenhangen)
+
+## Invoer — lagenmodel
+Elk document is een laag; meer lagen = rijkere en veiligere output.
+
+| Laag | Rol |
+|---|---|
+| P&ID | Topologie: apparaten, leidingen, kleppen, instrumenten, energiebronnen |
+| HMB (massa- en energiebalans) | Druk, temperatuur, medium, flow per lijn |
+| HAZOP | Gevaren en maatregelen |
+| Alarmlijst | Alarmen per tag |
+| Interlock- / C&E-matrix | Oorzaak → actie |
+| SFC | Stappen en transities (opstarten, afschakelen) |
+
+**Minimumeisen**
+- **LOTO vereist een P&ID.** Zonder P&ID geen LOTO, nooit.
+- **SOP vereist minimaal een SFC óf een P&ID.**
+- Een **gedeeltelijke P&ID** is toegestaan (het stuk rond het apparaat tot de isolatiegrenzen).
+- Elke P&ID heeft verplicht: **revisienummer, revisiedatum, "as-built geverifieerd door / op"**.
+  Deze gegevens staan zichtbaar op elke gegenereerde LOTO.
+- Een **volledigheidsmeter** toont welke lagen aanwezig zijn; elke output vermeldt welke lagen
+  níet zijn meegenomen.
+
+**P&ID-invoer**
+1. DEXPI-import (XML) — eerste prioriteit
+2. Handmatige editor — eerste prioriteit
+3. PDF/scan-herkenning via AI — later, altijd gevolgd door een verificatiescherm
+
+## Uitvoer
+- **Concept-LOTO**: isolatiepunten (kleppen, blinden, breakers), aftap- en ventpunten,
+  drukloos maken / afkoelen, geraakte interlocks en alarmen
+- **Concept-SOP**: stappen uit SFC, met waarschuwingen uit HAZOP/alarmen/interlocks
+- Altijd status **CONCEPT** tot goedkeuring door een bevoegd persoon (naam, datum)
+- Export: print/PDF-vriendelijke weergave, projectbestand (JSON)
+
+## Veiligheidsregels (niet onderhandelbaar)
+1. **Isolatielogica is deterministisch** (graafalgoritme op de P&ID). Herhaalbaar en testbaar.
+2. **AI bepaalt nooit isolatiepunten.** AI mag alleen: tekst formuleren, inconsistenties
+   signaleren, vragen beantwoorden.
+3. **Nooit stil falen.** Een stroompad dat niet geïsoleerd kan worden, een onbekend kleptype
+   of een ontbrekende verbinding → expliciete fout/waarschuwing in de output.
+4. Duidelijke disclaimer in app en README: output is een concept; het bedrijf is
+   verantwoordelijk voor controle en goedkeuring.
+5. Bij twijfel over veiligheidslogica: vraag het aan de gebruiker, niet aannemen.
+
+## Natuurwetten en normen (expliciet in code en uitleg verwerken)
+- Massabalans: Σṁ_in − Σṁ_uit = dm/dt (HMB-sluitingscontrole)
+- Energiebalans: Σ(ṁ·h)_in − Σ(ṁ·h)_uit + Q − W = dE/dt
+- Restdruk ingesloten gas: pV = nRT; thermische expansie van ingesloten vloeistof → drukopbouw
+- Afkoelen: Q = m·c_p·ΔT
+- Normen: ISA-5.1 (P&ID-symbolen), DEXPI, IEC 61131-3 (SFC), ISA-18.2 / IEC 62682 (alarmen),
+  IEC 61511 (SIS/interlocks), Arbobesluit en NEN 3140 (isolatie / elektrisch)
+
+## Architectuur
+- **Volledig statisch**, gehost op **GitHub Pages** — geen backend, geen server-database.
+- Vanilla JavaScript met ES-modules, **geen build-stap**. Eenvoudig te onderhouden.
+- Opslag: IndexedDB in de browser + export/import van projectbestand (JSON).
+- Offline bruikbaar via service worker.
+- Privacy: alle plantdata blijft in de browser van de gebruiker.
+- AI optioneel, later: koppeling met lokale Ollama (localhost) of model in browser (WebGPU).
+  De kern werkt volledig zonder AI.
+- Tests: `node --test` voor alle logica (vooral isolatie-algoritme). Node alleen voor ontwikkeling.
+
+## Datamodel (uitgangspunt, mag verfijnd worden)
+- `Project` — installatie, metadata, aanwezige lagen
+- `Equipment` — tag, type (vat, pomp, warmtewisselaar, kolom…), omschrijving
+- `Valve` — tag, type (hand, regel, on/off, terugslag, veiligheid), fail-positie,
+  `canIsolate` (terugslagklep en regelklep tellen NIET als isolatie)
+- `Blind` — blindflens / brilflens
+- `Drain` / `Vent` — aftap- en ventpunten
+- `Instrument` — tag, type, gekoppelde alarmen/interlocks
+- `EnergySource` — elektrisch (MCC/breaker), pneumatisch, hydraulisch, gekoppeld aan apparaat
+- `Line` — verbinding tussen twee knooppunten, medium, (uit HMB) p, T, flow
+- De P&ID wordt intern een **graaf**: knooppunten = componenten, randen = leidingen.
+- Verfijnd en vastgelegd in `schema/project.schema.json` (bron van waarheid). Aanvullingen:
+  `Junction` (T-stuk), `Terminal` (off-page / battery-limit / atmosfeer), aftap/vent/instrument
+  als bijlage aan apparaat of leiding (`attachedTo`), ids uniek over het hele project,
+  `canIsolate` afgeleid in code (zie beslissingen hieronder).
+
+## Isolatie-algoritme (MVP)
+- Start bij het gekozen apparaat; zoek (BFS) alle stroompaden naar buiten.
+- Een pad stopt bij het eerste element met `canIsolate = true` → isolatiepunt.
+- Paden die eindigen zonder isolatiepunt → **fout**, niet negeren.
+- Verzamel aftap/vent binnen de geïsoleerde grens (drukloos maken, legen).
+- Voeg elektrische en andere energiebronnen van het apparaat toe.
+- Later: dubbele afsluiting met tussenaftap (double block & bleed) afhankelijk van medium/druk uit HMB.
+
+## Vastgelegde beslissingen veiligheidslogica (akkoord gebruiker, 2026-10-25)
+Wijzigen alleen na expliciet akkoord van de gebruiker.
+
+**Uitgangspunten**
+- Graaf is **ongericht**: stroomrichting telt niet (terugstroming, lekkende terugslagklep,
+  thermische expansie).
+- **Weigeren i.p.v. half resultaat**: geen P&ID, onvolledige P&ID-metadata (revisie, revisiedatum,
+  as-built door/op) of een structuurfout → geen isolatielijst, alleen meldingen.
+- **Elke structuurfout in het project blokkeert elke LOTO**, ook voor niet-gerelateerde apparaten.
+- Schema = vorm (onvolledig werk mag opgeslagen worden); de **generator** dwingt volledigheid af.
+- `canIsolate` staat **niet** in het projectbestand: afgeleid in code uit het kleptype
+  (`src/core/valve-rules.js`). Override naar conservatiever (isolerend → niet) mag altijd.
+- Deterministisch: gesorteerde buren en gesorteerde output; geschudde invoer → identieke output.
+- Meldingen hebben ernst **error** (LOTO onbruikbaar, niet goed te keuren), **warning** (goedkeurder
+  moet afvinken) of **info**. Meldingen zijn codes + parameters; tekst via i18n.
+- Elk open leidingeinde eindigt expliciet: apparaat, terminal (off-page / battery-limit /
+  atmosfeer), blindflens of isolerende afsluiter. Anders fout.
+- Goedkeuring is gekoppeld aan een hash van de invoer; wijzigt de invoer → goedkeuring vervalt.
+
+**Kleptypen**
+| type | isoleert | override naar isolerend |
+|---|---|---|
+| manual | ja | n.v.t. |
+| control, check, safety | nee (pad loopt door) | nooit |
+| on-off | nee (standaard) | ja, zie beslissing 1 |
+| unknown | nee (pad loopt door) + **error** | nooit |
+| blind (alle typen) | ja (positieve isolatie) | n.v.t. |
+
+**Beslissingen**
+1. **On/off-klep** isoleert standaard niet. Overrule per klep alleen met reden, naam, datum én:
+   - de **actuatorenergie** is geregistreerd als `EnergySource` die de klep voedt, met
+     isolatievoorziening (komt als isolatiestap in de LOTO); ontbreekt die → **error**;
+   - een beschreven **mechanische borging** (`mechanicalLock`); ontbreekt die → **error**.
+   De LOTO toont bij deze klep altijd een waarschuwing.
+2. **Andere apparatuur binnen de grens** → warning; de grens groeit mee. De LOTO toont in een
+   **aparte, duidelijk zichtbare sectie** welke extra apparaten binnen de grens vallen, met het
+   pad waarlangs ze zijn bereikt.
+3. **Geen aftap binnen de grens → error; geen vent binnen de grens → error** (elk afzonderlijk).
+   Reden: zonder aftap/vent is energieloosheid niet aantoonbaar (restdruk ingesloten gas,
+   pV = nRT; thermische expansie ingesloten vloeistof). Alleen te overrulen per doelapparaat met
+   beschreven **alternatieve methode, naam en datum** (`equipment.lotoOverrides`); een overrule
+   blijft als warning met de beschreven methode zichtbaar in de LOTO.
+4. **Roterende apparatuur** (pump, compressor, fan, agitator) zonder energiebron → error;
+   energiebron zonder isolatievoorziening → error. **Open eind naar atmosfeer** zonder
+   isolatie → warning; naar off-page / battery-limit → error (met volledig pad).
+5. **Warmtewisselaar (en elk apparaat) = één knooppunt** in de MVP: alle aansluitingen intern
+   verbonden (conservatief). Aparte zijden via nozzles in een latere `schemaVersion`.
+6. Zie uitgangspunt: elke structuurfout blokkeert elke LOTO.
+
+**Verbindingsregels (aantal leidingen per element)**
+| element | verwacht | afwijking |
+|---|---|---|
+| doorlaatklep (check/control/safety/on-off/unknown) | 2 | error |
+| isolerende klep | 2 | 1 = warning (andere zijde niet getekend) |
+| blindflens | 1 | – |
+| bril-/spadeflens | 2 | error |
+| junction | ≥ 2 | error |
+| terminal | 1 | error |
+| apparaat | ≥ 0 | 0 bij doelapparaat = warning |
+
+## Bouwvolgorde
+1. Skelet, `package.json`, schema, voorbeeldunit
+2. `validate.js` + `graph.js` met tests
+3. `isolation.js` met alle faalgevallen
+4. `loto.js` + i18n
+5. Tagregister + eenvoudige P&ID-editor
+6. IndexedDB + JSON-export/import
+7. DEXPI-import
+8. Service worker + printweergave
+
+Na elke stap: tests draaien, commit, stoppen voor controle door de gebruiker.
+
+## Tweetaligheid (NL/EN)
+- Geen hardcoded teksten: sleutels + `i18n/nl.json` en `i18n/en.json`.
+- Taal interface en taal output apart instelbaar; standaard browsertaal.
+- **Tags worden nooit vertaald.** Vakterminologie via een vaste woordenlijst.
+
+## MVP-afbakening
+**Wel:** tagregister, handmatige P&ID-editor (eenvoudig), DEXPI-import (basis), graaf,
+basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
+(V-101 → P-101 → E-101 met handafsluiters, terugslagklep, aftap, vent en motor via MCC).
+**Niet in MVP:** PDF-herkenning, AI, HAZOP/alarm/interlock/SFC-lagen, SOP-generatie.
+
+## Werkwijze voor Claude
+- Eerst een plan voorleggen en akkoord vragen, dan pas bouwen.
+- Kleine stappen; na elke stap testen.
+- Code, commentaar en commit-berichten in het **Engels** (internationaal open-source project).
+  Uitleg aan de gebruiker in het **Nederlands**.
+- Isolatielogica altijd met tests, inclusief faalgevallen.

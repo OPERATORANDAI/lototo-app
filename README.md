@@ -1,0 +1,44 @@
+# LOTO/SOP generator
+
+Open-source web app that generates **draft LOTO** (lockout/tagout) and **draft SOP** documents
+from the process documentation of an installation: P&ID, heat and mass balance, HAZOP,
+alarm list, cause & effect matrix and SFC. Any process company can enter its own installation.
+
+> **Status:** early development. Nothing is usable yet.
+
+## Disclaimer
+
+**EN** — All output of this software is a **draft (CONCEPT)**. It is not a valid isolation or
+operating procedure until it has been checked and approved by a competent person of the company
+that operates the installation. That company remains fully responsible for verifying the input
+data (including as-built status of the P&ID), the generated output and its use. The software is
+provided without any warranty (see [LICENSE](LICENSE)).
+
+**NL** — Alle uitvoer van deze software is een **concept**. Het is geen geldige isolatie- of
+bedieningsprocedure totdat een bevoegd persoon van het bedrijf dat de installatie exploiteert
+deze heeft gecontroleerd en goedgekeurd. Dat bedrijf blijft volledig verantwoordelijk voor de
+controle van de invoer (inclusief de as-built-status van de P&ID), de gegenereerde uitvoer en het
+gebruik ervan. De software wordt geleverd zonder enige garantie (zie [LICENSE](LICENSE)).
+
+## Principles
+
+- Isolation logic is **deterministic** (graph algorithm on the P&ID), repeatable and tested.
+- AI never decides isolation points.
+- Never fail silently: every unisolated path, unknown valve type or missing connection is
+  reported explicitly.
+- Fully static (GitHub Pages), no backend. All plant data stays in the user's browser.
+
+## Development
+
+No build step and no dependencies. Requires Node.js 20+ for the tests only.
+
+```sh
+npm test
+```
+
+The data model is defined in [`schema/project.schema.json`](schema/project.schema.json).
+A sample unit (V-101 → P-101 → E-101) is in [`examples/unit-101.json`](examples/unit-101.json).
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "project.schema.json",
+  "title": "LOTO/SOP generator project file",
+  "description": "Shape of a project file. Completeness (e.g. P&ID revision data, overrides) is enforced by the generator, not by this schema, so unfinished work can still be saved.",
+  "type": "object",
+  "required": ["schemaVersion", "project", "drawings", "equipment", "valves", "lines"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "project":       { "$ref": "#/$defs/projectMeta" },
+    "drawings":      { "type": "array", "items": { "$ref": "#/$defs/drawing" } },
+    "equipment":     { "type": "array", "items": { "$ref": "#/$defs/equipment" } },
+    "valves":        { "type": "array", "items": { "$ref": "#/$defs/valve" } },
+    "blinds":        { "type": "array", "items": { "$ref": "#/$defs/blind" } },
+    "junctions":     { "type": "array", "items": { "$ref": "#/$defs/junction" } },
+    "terminals":     { "type": "array", "items": { "$ref": "#/$defs/terminal" } },
+    "lines":         { "type": "array", "items": { "$ref": "#/$defs/line" } },
+    "drains":        { "type": "array", "items": { "$ref": "#/$defs/attachmentPoint" } },
+    "vents":         { "type": "array", "items": { "$ref": "#/$defs/attachmentPoint" } },
+    "instruments":   { "type": "array", "items": { "$ref": "#/$defs/instrument" } },
+    "energySources": { "type": "array", "items": { "$ref": "#/$defs/energySource" } },
+    "documents":     { "type": "array", "items": { "$ref": "#/$defs/document" } }
+  },
+  "$defs": {
+    "id":   { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$", "description": "Unique across the whole project" },
+    "tag":  { "type": "string", "minLength": 1, "description": "Plant tag; never translated" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+
+    "signedOff": {
+      "type": "object",
+      "description": "Who decided, and when",
+      "required": ["by", "on"],
+      "properties": {
+        "by": { "type": "string", "minLength": 1 },
+        "on": { "$ref": "#/$defs/date" }
+      }
+    },
+
+    "methodOverride": {
+      "type": "object",
+      "description": "Accepted alternative method when a required LOTO element is missing (e.g. no drain inside the envelope)",
+      "required": ["method", "by", "on"],
+      "additionalProperties": false,
+      "properties": {
+        "method": { "type": "string", "minLength": 1, "description": "Described alternative method" },
+        "by": { "type": "string", "minLength": 1 },
+        "on": { "$ref": "#/$defs/date" }
+      }
+    },
+
+    "projectMeta": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "site": { "type": "string" },
+        "unit": { "type": "string" },
+        "outputLanguage": { "enum": ["nl", "en"] }
+      }
+    },
+
+    "drawing": {
+      "type": "object",
+      "description": "revision, revisionDate, asBuiltVerifiedBy and asBuiltVerifiedOn are mandatory for LOTO generation",
+      "required": ["id", "number"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "number": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "revision": { "type": "string" },
+        "revisionDate": { "$ref": "#/$defs/date" },
+        "asBuiltVerifiedBy": { "type": "string" },
+        "asBuiltVerifiedOn": { "$ref": "#/$defs/date" },
+        "partial": { "type": "boolean" },
+        "source": { "enum": ["manual", "dexpi"] }
+      }
+    },
+
+    "equipment": {
+      "type": "object",
+      "required": ["id", "tag", "type", "drawing"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tag": { "$ref": "#/$defs/tag" },
+        "type": {
+          "enum": ["vessel", "tank", "column", "reactor", "heat-exchanger", "filter",
+                   "pump", "compressor", "fan", "agitator", "other"]
+        },
+        "description": { "type": "string" },
+        "drawing": { "$ref": "#/$defs/id" },
+        "lotoOverrides": {
+          "type": "object",
+          "description": "Overrides for the LOTO of this equipment as target; each stays visible as a warning",
+          "additionalProperties": false,
+          "properties": {
+            "noDrain": { "$ref": "#/$defs/methodOverride" },
+            "noVent":  { "$ref": "#/$defs/methodOverride" }
+          }
+        }
+      }
+    },
+
+    "valve": {
+      "type": "object",
+      "description": "canIsolate is not stored; it is derived from type in src/core/valve-rules.js",
+      "required": ["id", "tag", "type", "drawing"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tag": { "$ref": "#/$defs/tag" },
+        "type": { "enum": ["manual", "control", "on-off", "check", "safety", "unknown"] },
+        "sourceType": { "type": "string", "description": "Original class from import when type = unknown" },
+        "body": { "enum": ["gate", "globe", "ball", "butterfly", "plug", "needle", "diaphragm", "other"] },
+        "failPosition": { "enum": ["FO", "FC", "FL", "none"] },
+        "description": { "type": "string" },
+        "drawing": { "$ref": "#/$defs/id" },
+        "isolationOverride": {
+          "type": "object",
+          "description": "canIsolate=false is always allowed. canIsolate=true only for type on-off, and then mechanicalLock is required and the actuator energy must be registered as an energySource feeding this valve.",
+          "required": ["canIsolate", "reason", "by", "on"],
+          "additionalProperties": false,
+          "properties": {
+            "canIsolate": { "type": "boolean" },
+            "reason": { "type": "string", "minLength": 1 },
+            "mechanicalLock": { "type": "string", "description": "How the valve is mechanically secured in the closed position" },
+            "by": { "type": "string", "minLength": 1 },
+            "on": { "$ref": "#/$defs/date" }
+          }
+        }
+      }
+    },
+
+    "blind": {
+      "type": "object",
+      "required": ["id", "tag", "type", "drawing"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tag": { "$ref": "#/$defs/tag" },
+        "type": { "enum": ["spectacle", "spade", "blind-flange"] },
+        "position": { "enum": ["open", "closed"] },
+        "description": { "type": "string" },
+        "drawing": { "$ref": "#/$defs/id" }
+      }
+    },
+
+    "junction": {
+      "type": "object",
+      "description": "Tee / branch point between lines",
+      "required": ["id", "drawing"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tag": { "type": "string" },
+        "drawing": { "$ref": "#/$defs/id" }
+      }
+    },
+
+    "terminal": {
+      "type": "object",
+      "description": "Explicit end of the drawn piping: off-page connector, battery limit or open end to atmosphere",
+      "required": ["id", "tag", "kind", "drawing"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tag": { "$ref": "#/$defs/tag" },
+        "kind": { "enum": ["off-page", "battery-limit", "atmosphere"] },
+        "connectsTo": { "type": "string" },
+        "drawing": { "$ref": "#/$defs/id" }
+      }
+    },
+
+    "line": {
+      "type": "object",
+      "description": "Undirected connection between two nodes (equipment, valve, blind, junction, terminal)",
+      "required": ["id", "from", "to", "drawing"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tag": { "type": "string", "description": "Line number" },
+        "from": { "$ref": "#/$defs/id" },
+        "to": { "$ref": "#/$defs/id" },
+        "medium": { "type": "string" },
+        "nominalSize": { "type": "string" },
+        "drawing": { "$ref": "#/$defs/id" },
+        "hmb": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pressure_barg": { "type": "number" },
+            "temperature_C": { "type": "number" },
+            "massFlow_kg_h": { "type": "number" }
+          }
+        }
+      }
+    },
+
+    "attachmentPoint": {
+      "type": "object",
+      "description": "Drain or vent point attached to equipment, a junction or a line; not a graph node",
+      "required": ["id", "tag", "attachedTo", "destination", "drawing"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tag": { "$ref": "#/$defs/tag" },
+        "attachedTo": { "$ref": "#/$defs/id" },
+        "destination": { "enum": ["atmosphere", "open-drain", "closed-drain", "flare", "other"] },
+        "description": { "type": "string" },
+        "drawing": { "$ref": "#/$defs/id" }
+      }
+    },
+
+    "instrument": {
+      "type": "object",
+      "required": ["id", "tag", "type", "attachedTo", "drawing"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tag": { "$ref": "#/$defs/tag" },
+        "type": { "type": "string", "description": "ISA-5.1 letter code, e.g. PI, LT" },
+        "attachedTo": { "$ref": "#/$defs/id" },
+        "alarms": { "type": "array", "items": { "type": "string" } },
+        "interlocks": { "type": "array", "items": { "type": "string" } },
+        "drawing": { "$ref": "#/$defs/id" }
+      }
+    },
+
+    "energySource": {
+      "type": "object",
+      "required": ["id", "tag", "kind", "feeds"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tag": { "$ref": "#/$defs/tag" },
+        "kind": { "enum": ["electrical", "pneumatic", "hydraulic", "steam", "mechanical", "other"] },
+        "feeds": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Ids of equipment, or of valves (actuator energy)",
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "rating": { "type": "string", "description": "e.g. 400 V, 6 barg" },
+        "isolationDevice": {
+          "type": "object",
+          "description": "Mandatory for LOTO generation",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "enum": ["breaker", "isolator-switch", "plug", "valve", "other"] },
+            "tag": { "type": "string" },
+            "location": { "type": "string" }
+          }
+        }
+      }
+    },
+
+    "document": {
+      "type": "object",
+      "description": "Generated output; approval is void when inputHash no longer matches the project",
+      "required": ["id", "kind", "target", "generatedAt", "inputHash", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["loto"] },
+        "target": { "$ref": "#/$defs/id" },
+        "generatedAt": { "type": "string" },
+        "inputHash": { "type": "string" },
+        "status": { "enum": ["concept", "approved"] },
+        "approval": { "$ref": "#/$defs/signedOff" }
+      }
+    }
+  }
+}
