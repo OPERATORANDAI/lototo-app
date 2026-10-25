@@ -133,7 +133,9 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    pad waarlangs ze zijn bereikt.
 3. **Geen aftap binnen de grens → error; geen vent binnen de grens → error** (elk afzonderlijk).
    Reden: zonder aftap/vent is energieloosheid niet aantoonbaar (restdruk ingesloten gas,
-   pV = nRT; thermische expansie ingesloten vloeistof). Alleen te overrulen per doelapparaat met
+   pV = nRT; thermische expansie ingesloten vloeistof). Twee aparte fouten, elk apart te
+   overrulen: de aftap leegt (vloeistof), de vent maakt drukloos en laat lucht toe — zonder vent
+   loopt een systeem niet leeg door onderdruk. Alleen te overrulen per doelapparaat met
    beschreven **alternatieve methode, naam en datum** (`equipment.lotoOverrides`); een overrule
    blijft als warning met de beschreven methode zichtbaar in de LOTO.
 4. **Roterende apparatuur** (pump, compressor, fan, agitator) zonder energiebron → error;
