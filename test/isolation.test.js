@@ -34,7 +34,7 @@ function assertExactErrors(result, expectedErrors) {
 // ---------- Base unit ----------
 
 for (const [target, expected] of Object.entries(BASE_EXPECTATIONS)) {
-  test(`base unit, LOTO ${target}`, () => {
+  test(`base unit, LOTOTO ${target}`, () => {
     const result = run(loadExample(), target);
     assert.equal(result.refused, false);
     assert.equal(result.status, 'CONCEPT');
@@ -53,7 +53,7 @@ for (const [target, expected] of Object.entries(BASE_EXPECTATIONS)) {
   });
 }
 
-test('base LOTO P-101: sections with their own drain and vent', () => {
+test('base LOTOTO P-101: sections with their own drain and vent', () => {
   const { sections } = run(loadExample(), 'P-101');
   assert.deepEqual(sections, [
     { members: ['L-103', 'L-104', 'P-101'], drains: ['DR-101'], vents: ['VT-103'], openEnds: [] },
@@ -61,7 +61,7 @@ test('base LOTO P-101: sections with their own drain and vent', () => {
   ]);
 });
 
-test('base LOTO E-101: each side is its own section', () => {
+test('base LOTOTO E-101: each side is its own section', () => {
   const { sections } = run(loadExample(), 'E-101');
   assert.deepEqual(sections, [
     { members: ['E-101#cooling-water', 'L-110', 'L-111'], drains: ['DR-104'], vents: ['VT-104'], openEnds: [] },
@@ -69,7 +69,7 @@ test('base LOTO E-101: each side is its own section', () => {
   ]);
 });
 
-test('base LOTO P-101: isolation points, infos and drawing data', () => {
+test('base LOTOTO P-101: isolation points, infos and drawing data', () => {
   const result = run(loadExample(), 'P-101');
   assert.deepEqual(result.isolationPoints, [
     { ref: 'HV-101', kind: 'valve', action: 'close-lock-tag', via: ['L-103'] },
@@ -210,7 +210,7 @@ test('target without process connections: warning, and its single section needs 
 
 test('override for a section that already has a drain is reported as not needed', () => {
   const result = withP101((p) => {
-    find(p, 'equipment', 'P-101').lotoOverrides = {
+    find(p, 'equipment', 'P-101').lototoOverrides = {
       noDrain: [{ section: 'P-101', method: 'm', by: 'b', on: '2026-10-01' }],
     };
   });
@@ -218,17 +218,17 @@ test('override for a section that already has a drain is reported as not needed'
   assert.ok(result.issues.some((i) => i.code === 'I_OVERRIDE_NOT_NEEDED'));
 });
 
-test('overrides of other equipment do not apply to this LOTO', () => {
+test('overrides of other equipment do not apply to this LOTOTO', () => {
   const result = withP101((p) => {
     p.vents.splice(p.vents.findIndex((v) => v.id === 'VT-103'), 1);
-    find(p, 'equipment', 'V-101').lotoOverrides = {
+    find(p, 'equipment', 'V-101').lototoOverrides = {
       noVent: [{ section: 'L-104', method: 'm', by: 'b', on: '2026-10-01' }],
     };
   });
   assert.deepEqual(errorCodes(result.issues), ['E_NO_VENT']);
 });
 
-test('drain on a line outside the envelope is not part of the LOTO', () => {
+test('drain on a line outside the envelope is not part of the LOTOTO', () => {
   const result = withP101((p) => {
     p.drains.push({ id: 'DR-199', tag: 'DR-199', attachedTo: 'L-102', destination: 'open-drain', drawing: 'PID-101' });
   });

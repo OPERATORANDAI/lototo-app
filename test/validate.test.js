@@ -63,13 +63,13 @@ test('each missing P&ID metadata field is reported separately', () => {
 
 test('invalid dates in overrides and approvals are refused too', () => {
   const project = loadExample();
-  project.equipment[1].lotoOverrides = { noVent: [{ section: 'P-101', method: 'm', by: 'b', on: '2026-13-01' }] };
+  project.equipment[1].lototoOverrides = { noVent: [{ section: 'P-101', method: 'm', by: 'b', on: '2026-13-01' }] };
   project.documents.push({
-    id: 'DOC-1', kind: 'loto', target: 'P-101', generatedAt: '2026-10-25T10:00:00Z',
+    id: 'DOC-1', kind: 'lototo', target: 'P-101', generatedAt: '2026-10-25T10:00:00Z',
     inputHash: 'x', status: 'approved', approval: { by: 'b', on: '2025-02-29' },
   });
   const fields = validateProject(project, schema).filter((i) => i.code === 'E_INVALID_DATE').map((i) => i.params.field).sort();
-  assert.deepEqual(fields, ['approval.on', 'lotoOverrides.noVent.on']);
+  assert.deepEqual(fields, ['approval.on', 'lototoOverrides.noVent.on']);
 });
 
 test('energy source may feed an on-off or control valve (actuator energy)', () => {
@@ -82,7 +82,7 @@ test('energy source may feed an on-off or control valve (actuator energy)', () =
 test('document for unknown equipment is a warning, not a refusal', () => {
   const project = loadExample();
   project.documents.push({
-    id: 'DOC-1', kind: 'loto', target: 'X-999', generatedAt: '2026-10-25T10:00:00Z', inputHash: 'x', status: 'concept',
+    id: 'DOC-1', kind: 'lototo', target: 'X-999', generatedAt: '2026-10-25T10:00:00Z', inputHash: 'x', status: 'concept',
   });
   const issues = validateProject(project, schema);
   assert.deepEqual(errorCodes(issues), []);

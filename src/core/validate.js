@@ -47,7 +47,7 @@ function* dateFields(project) {
   }
   for (const e of itemsOf(project, 'equipment')) {
     for (const kind of ['noDrain', 'noVent']) {
-      for (const o of e.lotoOverrides?.[kind] ?? []) yield [e.id, `lotoOverrides.${kind}.on`, o.on];
+      for (const o of e.lototoOverrides?.[kind] ?? []) yield [e.id, `lototoOverrides.${kind}.on`, o.on];
     }
   }
   for (const doc of itemsOf(project, 'documents')) {
@@ -75,7 +75,7 @@ function checkStructure(project) {
   checkAttachments(project, index, issues);
   checkEnergySources(project, index, issues);
   checkValveOverrides(project, issues);
-  checkLotoOverrides(project, index, issues);
+  checkLototoOverrides(project, index, issues);
   checkSides(project, index, issues);
   checkDocuments(project, index, issues);
   return issues;
@@ -182,10 +182,10 @@ function checkValveOverrides(project, issues) {
 
 // Only existence is checked here; whether the section lies inside the envelope of this
 // equipment depends on the isolation result and is checked there.
-function checkLotoOverrides(project, index, issues) {
+function checkLototoOverrides(project, index, issues) {
   for (const equipment of itemsOf(project, 'equipment')) {
     for (const kind of ['noDrain', 'noVent']) {
-      for (const override of equipment.lotoOverrides?.[kind] ?? []) {
+      for (const override of equipment.lototoOverrides?.[kind] ?? []) {
         const target = index.get(override.section);
         const isLineOrNode = target && (target.kind === 'line' || Object.hasOwn(NODE_COLLECTIONS, target.collection));
         if (!isLineOrNode) {
@@ -230,14 +230,14 @@ function checkSides(project, index, issues) {
   }
   for (const equipment of itemsOf(project, 'equipment')) {
     for (const kind of ['noDrain', 'noVent']) {
-      for (const override of equipment.lotoOverrides?.[kind] ?? []) {
-        check(equipment.id, `lotoOverrides.${kind}.side`, override.section, override.side);
+      for (const override of equipment.lototoOverrides?.[kind] ?? []) {
+        check(equipment.id, `lototoOverrides.${kind}.side`, override.section, override.side);
       }
     }
   }
 }
 
-// A stale document must not block every LOTO, so this is a warning.
+// A stale document must not block every LOTOTO, so this is a warning.
 function checkDocuments(project, index, issues) {
   for (const doc of itemsOf(project, 'documents')) {
     if (index.get(doc.target)?.kind !== 'equipment') {

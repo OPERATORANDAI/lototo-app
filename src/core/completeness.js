@@ -7,7 +7,7 @@ export const LAYERS = Object.freeze(['pid', 'hmb', 'hazop', 'alarms', 'interlock
 // Layers each output actually uses in this version. Every output states the other layers
 // as "not included", also when they are present.
 export const LAYERS_USED = Object.freeze({
-  loto: Object.freeze(['pid']),
+  lototo: Object.freeze(['pid']),
 });
 
 export function completeness(project) {
@@ -24,7 +24,7 @@ export function completeness(project) {
     layers: LAYERS.map((id) => ({ id, present: present[id] })),
     present: LAYERS.filter((id) => present[id]),
     missing: LAYERS.filter((id) => !present[id]),
-    canGenerateLoto: present.pid,
+    canGenerateLototo: present.pid,
     canGenerateSop: present.pid || present.sfc,
   };
 }

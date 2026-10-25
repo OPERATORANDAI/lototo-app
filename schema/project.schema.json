@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "project.schema.json",
-  "title": "LOTO/SOP generator project file",
+  "title": "LOTOTO/SOP generator project file",
   "description": "Shape of a project file. Completeness (e.g. P&ID revision data, overrides) is enforced by the generator, not by this schema, so unfinished work can still be saved.",
   "type": "object",
   "required": ["schemaVersion", "project", "drawings", "equipment", "valves", "lines"],
@@ -65,7 +65,7 @@
 
     "drawing": {
       "type": "object",
-      "description": "revision, revisionDate, asBuiltVerifiedBy and asBuiltVerifiedOn are mandatory for LOTO generation",
+      "description": "revision, revisionDate, asBuiltVerifiedBy and asBuiltVerifiedOn are mandatory for LOTOTO generation",
       "required": ["id", "number"],
       "additionalProperties": false,
       "properties": {
@@ -91,7 +91,7 @@
         "type": {
           "enum": ["vessel", "tank", "column", "reactor", "heat-exchanger", "electric-heater", "filter",
                    "pump", "compressor", "fan", "agitator", "other"],
-          "description": "heat-exchanger requires sides for LOTO generation; electric-heater is explicitly single-sided"
+          "description": "heat-exchanger requires sides for LOTOTO generation; electric-heater is explicitly single-sided"
         },
         "description": { "type": "string" },
         "drawing": { "$ref": "#/$defs/id" },
@@ -101,9 +101,9 @@
           "description": "Separate process sides, e.g. shell and tube of a heat exchanger. Connected for isolation, separate sections for drain/vent.",
           "items": { "$ref": "#/$defs/side" }
         },
-        "lotoOverrides": {
+        "lototoOverrides": {
           "type": "object",
-          "description": "Overrides for the LOTO of this equipment as target, one per envelope section; each stays visible as a warning",
+          "description": "Overrides for the LOTOTO of this equipment as target, one per envelope section; each stays visible as a warning",
           "additionalProperties": false,
           "properties": {
             "noDrain": { "type": "array", "items": { "$ref": "#/$defs/methodOverride" } },
@@ -269,7 +269,7 @@
         "rating": { "type": "string", "description": "e.g. 400 V, 6 barg" },
         "isolationDevice": {
           "type": "object",
-          "description": "Mandatory for LOTO generation",
+          "description": "Mandatory for LOTOTO generation",
           "required": ["type"],
           "additionalProperties": false,
           "properties": {
@@ -288,7 +288,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "kind": { "enum": ["loto"] },
+        "kind": { "enum": ["lototo"] },
         "target": { "$ref": "#/$defs/id" },
         "generatedAt": { "type": "string" },
         "inputHash": { "type": "string" },

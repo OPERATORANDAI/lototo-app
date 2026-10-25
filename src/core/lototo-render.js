@@ -1,8 +1,8 @@
-// Renders a LOTO document (src/core/loto.js) as Markdown in the language of the translator.
+// Renders a LOTOTO document (src/core/lototo.js) as Markdown in the language of the translator.
 // Tags, line numbers and other plant data are inserted verbatim and never translated.
 // Print/PDF layout follows later; this text form is used for review and tests.
 
-export function renderLotoMarkdown(doc, t) {
+export function renderLototoMarkdown(doc, t) {
   const r = new Renderer(doc, t);
   return r.render();
 }
@@ -16,10 +16,12 @@ class Renderer {
 
   render() {
     const { doc, t } = this;
-    this.line(`# ${t('loto.title', { target: this.label(doc.target.id) })}`);
-    this.line(`> **${t('loto.banner.concept')}**`);
-    if (doc.refused) this.line(`>\n> **${t('loto.banner.refused')}**`);
-    else if (!doc.usable) this.line(`>\n> **${t('loto.banner.unusable')}**`);
+    this.line(`# ${t('lototo.title', { target: this.label(doc.target.id) })}`);
+    this.line(`_${t('lototo.subtitle')}_`);
+    this.line('');
+    this.line(`> **${t('lototo.banner.concept')}**`);
+    if (doc.refused) this.line(`>\n> **${t('lototo.banner.refused')}**`);
+    else if (!doc.usable) this.line(`>\n> **${t('lototo.banner.unusable')}**`);
 
     this.general();
     this.drawings();
@@ -45,20 +47,20 @@ class Renderer {
     const target = doc.target.type
       ? `${this.label(doc.target.id)} — ${t(`term.equipmentType.${doc.target.type}`)}${doc.target.description ? ` (${doc.target.description})` : ''}`
       : this.label(doc.target.id);
-    this.heading(t('loto.h.general'));
-    this.line(`- ${t('loto.f.installation')}: ${installation || t('loto.none')}`);
-    this.line(`- ${t('loto.f.target')}: ${target}`);
-    this.line(`- ${t('loto.f.status')}: **${t('loto.status.concept')}**`);
-    this.line(`- ${t('loto.f.generatedAt')}: ${doc.generatedAt}`);
-    this.line(`- ${t('loto.f.inputHash')}: \`${doc.inputHash}\``);
+    this.heading(t('lototo.h.general'));
+    this.line(`- ${t('lototo.f.installation')}: ${installation || t('lototo.none')}`);
+    this.line(`- ${t('lototo.f.target')}: ${target}`);
+    this.line(`- ${t('lototo.f.status')}: **${t('lototo.status.concept')}**`);
+    this.line(`- ${t('lototo.f.generatedAt')}: ${doc.generatedAt}`);
+    this.line(`- ${t('lototo.f.inputHash')}: \`${doc.inputHash}\``);
   }
 
   drawings() {
     const { doc, t } = this;
-    const none = t('loto.none');
-    this.heading(t('loto.h.drawings'));
+    const none = t('lototo.none');
+    this.heading(t('lototo.h.drawings'));
     for (const d of doc.drawings) {
-      this.line(`- ${t('loto.drawing', {
+      this.line(`- ${t('lototo.drawing', {
         number: d.number ?? d.id,
         revision: d.revision || none,
         revisionDate: d.revisionDate || none,
@@ -73,40 +75,40 @@ class Renderer {
     const { doc, t } = this;
     const used = doc.layers.used.map((id) => t(`term.layer.${id}`)).join(', ');
     const notIncluded = doc.layers.notIncluded
-      .map((l) => t(l.present ? 'loto.layer.presentNotUsed' : 'loto.layer.notPresent', { layer: t(`term.layer.${l.id}`) }))
+      .map((l) => t(l.present ? 'lototo.layer.presentNotUsed' : 'lototo.layer.notPresent', { layer: t(`term.layer.${l.id}`) }))
       .join(', ');
-    this.heading(t('loto.h.layers'));
-    this.line(t('loto.layers.used', { layers: used }));
+    this.heading(t('lototo.h.layers'));
+    this.line(t('lototo.layers.used', { layers: used }));
     this.line('');
-    this.line(t('loto.layers.notIncluded', { layers: notIncluded }));
+    this.line(t('lototo.layers.notIncluded', { layers: notIncluded }));
   }
 
   issues() {
     const { doc, t } = this;
-    this.heading(t('loto.h.issues'));
+    this.heading(t('lototo.h.issues'));
     if (doc.issueGroups.length === 0) {
-      this.line(t('loto.issues.none'));
+      this.line(t('lototo.issues.none'));
       return;
     }
     for (const group of doc.issueGroups) {
       this.line(`- ${this.issueText(group.main)}`);
       if (group.related.length > 0) {
-        this.line(`  - ${t('loto.issues.related')}`);
+        this.line(`  - ${t('lototo.issues.related')}`);
         for (const related of group.related) this.line(`    - ${this.issueText(related)}`);
       }
     }
     if (doc.issueGroups.some((g) => [g.main, ...g.related].some((i) => i.severity === 'warning'))) {
       this.line('');
-      this.line(`_${t('loto.issues.acknowledge')}_`);
+      this.line(`_${t('lototo.issues.acknowledge')}_`);
     }
   }
 
   additionalEquipment() {
     const { doc, t } = this;
     if (doc.additionalEquipment.length === 0) return;
-    this.heading(`⚠ ${t('loto.h.additionalEquipment')}`);
+    this.heading(`⚠ ${t('lototo.h.additionalEquipment')}`);
     for (const e of doc.additionalEquipment) {
-      this.line(`- **${t('loto.additionalEquipment.item', {
+      this.line(`- **${t('lototo.additionalEquipment.item', {
         equipment: this.label(e.id),
         type: t(`term.equipmentType.${e.type}`),
         path: this.path(e.path),
@@ -116,23 +118,23 @@ class Renderer {
 
   isolationPoints() {
     const { doc, t } = this;
-    this.heading(t('loto.h.isolationPoints'));
+    this.heading(t('lototo.h.isolationPoints'));
     this.table(
-      [t('loto.col.tag'), t('loto.col.type'), t('loto.col.description'), t('loto.col.action')],
+      [t('lototo.col.tag'), t('lototo.col.type'), t('lototo.col.description'), t('lototo.col.action')],
       doc.isolationPoints.map((p) => [
         this.label(p.id),
         this.pointType(p),
-        p.description ?? t('loto.none'),
-        t(p.actuated ? 'loto.action.close-secure-isolate' : `loto.action.${p.action}`),
+        p.description ?? t('lototo.none'),
+        t(p.actuated ? 'lototo.action.close-secure-isolate' : `lototo.action.${p.action}`),
       ]),
     );
   }
 
   energySources() {
     const { doc, t } = this;
-    this.heading(t('loto.h.energy'));
+    this.heading(t('lototo.h.energy'));
     this.table(
-      [t('loto.col.source'), t('loto.col.kind'), t('loto.col.device'), t('loto.col.feeds')],
+      [t('lototo.col.source'), t('lototo.col.kind'), t('lototo.col.device'), t('lototo.col.feeds')],
       doc.energySources.map((s) => [
         this.label(s.id),
         [t(`term.energyKind.${s.kind}`), s.rating].filter(Boolean).join(', '),
@@ -144,18 +146,18 @@ class Renderer {
 
   sections() {
     const { doc, t } = this;
-    this.heading(t('loto.h.sections'));
-    this.line(t('loto.sections.explanation'));
+    this.heading(t('lototo.h.sections'));
+    this.line(t('lototo.sections.explanation'));
     this.line('');
-    const overrideCells = (list) => list.map((o) => t('loto.override.cell', { method: o.method }));
+    const overrideCells = (list) => list.map((o) => t('lototo.override.cell', { method: o.method }));
     this.table(
-      [t('loto.col.section'), t('loto.col.members'), t('loto.col.vents'), t('loto.col.drains')],
+      [t('lototo.col.section'), t('lototo.col.members'), t('lototo.col.vents'), t('lototo.col.drains')],
       doc.sections.map((s) => [
         String(s.number),
         this.members(s.members),
         this.cell([
           ...s.vents.map((v) => `${this.label(v.id)} (${t(`term.destination.${v.destination}`)})`),
-          ...s.openEnds.map((id) => t('loto.openEnd', { terminal: this.label(id) })),
+          ...s.openEnds.map((id) => t('lototo.openEnd', { terminal: this.label(id) })),
           ...overrideCells(s.overrides.noVent),
         ]),
         this.cell([
@@ -169,24 +171,69 @@ class Renderer {
   instruments() {
     const { doc, t } = this;
     if (doc.instruments.length === 0) return;
-    this.heading(t('loto.h.instruments'));
-    this.line(`${doc.instruments.map((i) => this.label(i.id)).join(', ')} — ${t('loto.instruments.note')}`);
+    this.heading(t('lototo.h.instruments'));
+    this.line(`${doc.instruments.map((i) => this.label(i.id)).join(', ')} — ${t('lototo.instruments.note')}`);
   }
 
+  // The try-out step carries a sign-off table; the numbered list continues after it.
   steps() {
     const { doc, t } = this;
-    this.heading(t('loto.h.steps'));
-    doc.steps.forEach((step, i) => this.line(`${i + 1}. ${this.stepText(step)}`));
+    this.heading(t('lototo.h.steps'));
+    doc.steps.forEach((step, i) => {
+      const n = i + 1;
+      if (step.kind !== 'tryOut') {
+        this.line(`${n}. ${this.stepText(step)}`);
+        return;
+      }
+      this.line(`${n}. **${this.stepText(step)}**`);
+      this.line('');
+      this.table(
+        [t('lototo.col.nr'), t('lototo.col.energy'), t('lototo.col.check'), t('lototo.col.name'), t('lototo.col.date')],
+        step.checks.map((check, j) => [`${n}.${j + 1}`, this.energyText(check.energy), this.checkText(check), ' ', ' ']),
+      );
+      this.line('');
+    });
+  }
+
+  energyText(energy) {
+    const { t } = this;
+    return t.has(`term.energyKind.${energy}`) ? t(`term.energyKind.${energy}`) : t(`term.tryOutEnergy.${energy}`);
+  }
+
+  checkText(check) {
+    const { t } = this;
+    switch (check.check) {
+      case 'startTest':
+        return t(check.motor ? 'tryOut.startTest.motor' : 'tryOut.startTest.other', { equipment: this.label(check.equipment) });
+      case 'controlsOff':
+        return t('tryOut.controlsOff', { equipment: this.label(check.equipment) });
+      case 'voltageTest':
+        return t('tryOut.voltageTest', { equipment: this.label(check.equipment) });
+      case 'pressure': {
+        const vents = [
+          ...check.vents.map((id) => this.label(id)),
+          ...check.openEnds.map((id) => t('lototo.openEnd', { terminal: this.label(id) })),
+          ...check.ventOverrides.map((o) => t('lototo.override.cell', { method: o.method })),
+        ].join(', ');
+        return check.gauges.length > 0
+          ? t('tryOut.pressure', { section: check.section, gauges: check.gauges.map((id) => this.label(id)).join(', '), vents })
+          : t('tryOut.pressure.noGauge', { section: check.section, vents });
+      }
+      case 'cooled':
+        return t('tryOut.cooled', { equipment: check.equipment.map((id) => this.label(id)).join(', ') });
+      default:
+        throw new Error(`Unknown try-out check: ${check.check}`);
+    }
   }
 
   approval() {
     const { t } = this;
-    this.heading(t('loto.h.approval'));
-    this.line(t('loto.approval.text'));
+    this.heading(t('lototo.h.approval'));
+    this.line(t('lototo.approval.text'));
     this.line('');
-    this.line(t('loto.approval.fields'));
+    this.line(t('lototo.approval.fields'));
     this.line('');
-    this.line(`_${t('loto.disclaimer')}_`);
+    this.line(`_${t('lototo.disclaimer')}_`);
   }
 
   // ---------- text building blocks ----------
@@ -226,7 +273,7 @@ class Renderer {
       case 'lockAndTag': {
         const devices = step.sources.map((id) => {
           const s = source(id);
-          const device = s.device ? [t(`term.isolationDevice.${s.device.type}`), s.device.tag].filter(Boolean).join(' ') : t('loto.none');
+          const device = s.device ? [t(`term.isolationDevice.${s.device.type}`), s.device.tag].filter(Boolean).join(' ') : t('lototo.none');
           return `${device} (${this.label(s.id)})`;
         });
         return t('step.lockAndTag', { items: [...step.points.map((id) => this.label(id)), ...devices].join(', ') });
@@ -241,14 +288,8 @@ class Renderer {
         return t('step.drain', { section: step.section, drain: this.label(step.drain), destination: this.destination(step.section, 'drains', step.drain) });
       case 'drainOverride':
         return t('step.drainOverride', { section: step.section, ...step.override });
-      case 'verifyNoStart': {
-        const text = t(step.motor ? 'step.verifyNoStart.motor' : 'step.verifyNoStart.other', { equipment: this.label(step.equipment) });
-        return step.electrical ? `${text} ${t('step.verifyNoStart.electrical')}` : text;
-      }
-      case 'verifyPressure':
-        return t('step.verifyPressure', { instruments: step.instruments.map((id) => this.label(id)).join(', ') });
-      case 'verifyNoFlow':
-        return t('step.verifyNoFlow');
+      case 'tryOut':
+        return t('step.tryOut');
       case 'closeHeaderDrain':
         return t('step.closeHeaderDrain', {
           section: step.section,
@@ -259,7 +300,7 @@ class Renderer {
       case 'keepOpen':
         return t(step.exceptHeaderDrains ? 'step.keepOpen.exceptHeaderDrains' : 'step.keepOpen');
       default:
-        throw new Error(`Unknown LOTO step kind: ${step.kind}`);
+        throw new Error(`Unknown LOTOTO step kind: ${step.kind}`);
     }
   }
 
@@ -272,7 +313,7 @@ class Renderer {
 
   param(key, value) {
     const { t } = this;
-    if (value === null || value === undefined) return t('loto.none');
+    if (value === null || value === undefined) return t('lototo.none');
     if (key === 'path') return this.path(value);
     if (key === 'overrides') return value.map((o) => `${o.method} (${o.by}, ${o.on})`).join('; ');
     if (Array.isArray(value)) return value.map((v) => this.param(key, v)).join(', ');
@@ -287,7 +328,7 @@ class Renderer {
   refs(refs) {
     const key = refs.join('\u0000');
     const section = this.doc.sections?.find((s) => s.members.join('\u0000') === key);
-    if (section) return this.t('loto.section.ref', { n: section.number, members: this.members(section.members) });
+    if (section) return this.t('lototo.section.ref', { n: section.number, members: this.members(section.members) });
     return refs.map((id) => this.label(id)).join(', ');
   }
 
@@ -315,7 +356,7 @@ class Renderer {
 
   deviceText(device) {
     const { t } = this;
-    if (!device) return t('loto.none');
+    if (!device) return t('lototo.none');
     return [t(`term.isolationDevice.${device.type}`), device.tag, device.location && `(${device.location})`]
       .filter(Boolean)
       .join(' ');
@@ -328,7 +369,7 @@ class Renderer {
   // A vent of a section by id, or an open end to atmosphere (terminal id).
   ventLabel(sectionNumber, id) {
     const section = this.doc.sections.find((s) => s.number === sectionNumber);
-    return section.openEnds.includes(id) ? this.t('loto.openEnd', { terminal: this.label(id) }) : this.label(id);
+    return section.openEnds.includes(id) ? this.t('lototo.openEnd', { terminal: this.label(id) }) : this.label(id);
   }
 
   destination(sectionNumber, collection, id) {
@@ -347,14 +388,14 @@ class Renderer {
   }
 
   cell(items) {
-    return items.length > 0 ? items.join('; ') : `**${this.t('loto.none')}**`;
+    return items.length > 0 ? items.join('; ') : `**${this.t('lototo.none')}**`;
   }
 
   table(headers, rows) {
     const escape = (s) => String(s).replaceAll('|', '\\|');
     this.out.push(`| ${headers.map(escape).join(' | ')} |`, `|${headers.map(() => '---').join('|')}|`);
     for (const row of rows) this.out.push(`| ${row.map(escape).join(' | ')} |`);
-    if (rows.length === 0) this.out.push(`| ${headers.map(() => this.t('loto.none')).join(' | ')} |`);
+    if (rows.length === 0) this.out.push(`| ${headers.map(() => this.t('lototo.none')).join(' | ')} |`);
   }
 }
 

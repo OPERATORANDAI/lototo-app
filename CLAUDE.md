@@ -36,8 +36,11 @@ Elk document is een laag; meer lagen = rijkere en veiligere output.
 3. PDF/scan-herkenning via AI — later, altijd gevolgd door een verificatiescherm
 
 ## Uitvoer
-- **Concept-LOTO**: isolatiepunten (kleppen, blinden, breakers), aftap- en ventpunten,
-  drukloos maken / afkoelen, geraakte interlocks en alarmen
+- **Concept-LOTOTO** (Lock Out, Tag Out, Try Out; besluit gebruiker 2026-10-25): isolatiepunten
+  (kleppen, blinden, breakers), aftap- en ventpunten, drukloos maken / afkoelen, geraakte
+  interlocks en alarmen, en een verplichte try-out met aftekening (beslissing 11).
+  "LOTO" elders in dit document betekent deze LOTOTO-uitvoer. In code heet het `lototo`; de
+  repositorynaam `loto-sop-app` blijft.
 - **Concept-SOP**: stappen uit SFC, met waarschuwingen uit HAZOP/alarmen/interlocks
 - Altijd status **CONCEPT** tot goedkeuring door een bevoegd persoon (naam, datum)
 - Export: print/PDF-vriendelijke weergave, projectbestand (JSON)
@@ -137,7 +140,7 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    overrulen: de aftap leegt (vloeistof), de vent maakt drukloos en laat lucht toe — zonder vent
    loopt een systeem niet leeg door onderdruk. Geldt **per sectie** (zie beslissing 7). Alleen te
    overrulen per doelapparaat en per sectie met beschreven **alternatieve methode, naam en
-   datum** (`equipment.lotoOverrides.noDrain[]` / `noVent[]`); een overrule blijft als warning
+   datum** (`equipment.lototoOverrides.noDrain[]` / `noVent[]`); een overrule blijft als warning
    met de beschreven methode zichtbaar in de LOTO.
 4. **Roterende apparatuur** (pump, compressor, fan, agitator) en **elektrische verwarmer**
    (electric-heater, akkoord gebruiker 2026-10-25) zonder energiebron → error;
@@ -196,8 +199,20 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
     geen vent naar atmosfeer (vent met afvoer `atmosphere` of open eind naar atmosfeer; een
     overrule telt niet) → error `E_NO_ATMOSPHERIC_VENT`. De warning `W_BACKFLOW_FROM_HEADER`
     blijft staan.
+11. **Try Out** (akkoord gebruiker, 2026-10-25). De try-out is een **aparte, verplichte stap**
+    met per controle een **aftekening (naam, datum)**, uitgesplitst per energiesoort:
+    - **elektrisch** (per apparaat met elektrische voeding): startproef (lokaal starten; de motor
+      mag niet draaien; bij een elektrische verwarmer een inschakelproef), **direct daarna
+      "bedieningsschakelaar terug op 0/uit"**, en "bij twijfel spanningsloosheidsmeting door een
+      bevoegd persoon (NEN 3140)" (uitgevoerd / niet nodig);
+    - andere aandrijving (pneumatisch, hydraulisch, …): startproef en bedieningsschakelaar terug
+      op 0/uit, zonder NEN 3140-regel (invulling Claude, ter controle);
+    - **druk** (per sectie): drukmeter binnen de sectie op 0, vent open zonder uitstroming (ook
+      via open eind of alternatieve methode; zonder drukmeter wordt dat vermeld);
+    - **temperatuur**: alle apparatuur en leidingen binnen de grens afgekoeld (altijd opgenomen,
+      ook zonder HMB).
 
-**Eisen voor de LOTO-weergave (stap 4)**
+**Eisen voor de LOTOTO-weergave (stap 4)**
 - Meldingen die uit één oorzaak volgen, groeperen onder de hoofdmelding: bij
   `E_PSV_OUTLET_NOT_ISOLATED` en `E_UNISOLATED_PATH` de aftap/vent-fouten van de sectie die naar
   dezelfde terminal loopt eronder tonen (akkoord gebruiker).
@@ -216,8 +231,7 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      (breaker, actuatorlucht) — één aparte stap; de eerdere stappen vergrendelen niet zelf
   7. per sectie venten (drukloos)
   8. per sectie aftappen (met vent open)
-  9. nulenergie verifiëren: startproef (lokaal starten, de motor mag niet draaien; bij
-     elektrische voeding spanningsloosheid volgens NEN 3140) en drukmeter binnen de grens op 0
+  9. **Try Out** (beslissing 11): verplichte stap met aftektabel per energiesoort
   10. aftappen naar een gesloten header sluiten en borgen (beslissing 10); overige vents en
       aftappen open houden tijdens het werk.
 - Een LOTO met een fout krijgt **geen stappen**, alleen meldingen en de analysetabellen met de

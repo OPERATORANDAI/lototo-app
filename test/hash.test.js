@@ -35,7 +35,7 @@ test('stored documents do not change the hash, so approving does not void itself
   const project = loadExample();
   const before = await inputHash(project);
   project.documents.push({
-    id: 'DOC-1', kind: 'loto', target: 'P-101', generatedAt: 'x', inputHash: before, status: 'approved',
+    id: 'DOC-1', kind: 'lototo', target: 'P-101', generatedAt: 'x', inputHash: before, status: 'approved',
     approval: { by: 'b', on: '2026-10-25' },
   });
   assert.equal(await inputHash(project), before);

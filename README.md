@@ -1,8 +1,9 @@
-# LOTO/SOP generator
+# LOTOTO/SOP generator
 
-Open-source web app that generates **draft LOTO** (lockout/tagout) and **draft SOP** documents
-from the process documentation of an installation: P&ID, heat and mass balance, HAZOP,
-alarm list, cause & effect matrix and SFC. Any process company can enter its own installation.
+Open-source web app that generates **draft LOTOTO** (Lock Out, Tag Out, Try Out) and
+**draft SOP** documents from the process documentation of an installation: P&ID, heat and mass
+balance, HAZOP, alarm list, cause & effect matrix and SFC. Any process company can enter its
+own installation. Every LOTOTO ends with a mandatory Try Out, signed off per check.
 
 > **Status:** early development. Nothing is usable yet.
 
@@ -36,10 +37,10 @@ No build step and no dependencies. Requires Node.js 22+ for the tests only.
 npm test
 ```
 
-Print a draft LOTO for a piece of equipment as Markdown (`nl` or `en`):
+Print a draft LOTOTO for a piece of equipment as Markdown (`nl` or `en`):
 
 ```sh
-node scripts/loto.js examples/unit-101.json P-101 nl
+node scripts/lototo.js examples/unit-101.json P-101 nl
 ```
 
 The data model is defined in [`schema/project.schema.json`](schema/project.schema.json).

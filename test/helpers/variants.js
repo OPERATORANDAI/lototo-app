@@ -120,7 +120,7 @@ function makeHv102OnOff(p, overrideFields) {
   hv102.type = 'on-off';
   hv102.failPosition = 'FC';
   if (overrideFields) {
-    hv102.isolationOverride = { canIsolate: true, reason: 'Site procedure LOTO-07', ...SIGNED, ...overrideFields };
+    hv102.isolationOverride = { canIsolate: true, reason: 'Site procedure LOTOTO-07', ...SIGNED, ...overrideFields };
   }
 }
 
@@ -380,7 +380,7 @@ export const VARIANTS = [
     id: 'M16b', description: 'as M16, every section overridden with an alternative method', target: 'P-101',
     apply(p) {
       VARIANT_BY_ID.M16.apply(p);
-      find(p, 'equipment', 'P-101').lotoOverrides = {
+      find(p, 'equipment', 'P-101').lototoOverrides = {
         noDrain: [override('P-101', 'Drain via loosened casing flange into tray'), override('L-105', 'Drain via PI connection')],
         noVent: [override('L-104', 'Vent via PI-101 connection'), override('L-105', 'Vent via loosened flange')],
       };
@@ -479,7 +479,7 @@ export const VARIANTS = [
     id: 'M21b', description: 'as M21, pump section overridden with an alternative method', target: 'P-101',
     apply(p) {
       remove(p, 'vents', 'VT-103');
-      find(p, 'equipment', 'P-101').lotoOverrides = { noVent: [override('L-104', 'Vent via PI-101 connection')] };
+      find(p, 'equipment', 'P-101').lototoOverrides = { noVent: [override('L-104', 'Vent via PI-101 connection')] };
     },
     expect: {
       isolation: {
@@ -492,7 +492,7 @@ export const VARIANTS = [
     id: 'M21c', description: 'as M21, override points at the check valve itself', target: 'P-101',
     apply(p) {
       remove(p, 'vents', 'VT-103');
-      find(p, 'equipment', 'P-101').lotoOverrides = { noVent: [override('NRV-101', 'Vent via NRV-101')] };
+      find(p, 'equipment', 'P-101').lototoOverrides = { noVent: [override('NRV-101', 'Vent via NRV-101')] };
     },
     expect: {
       isolation: {
@@ -508,7 +508,7 @@ export const VARIANTS = [
     id: 'M21d', description: 'as M21, override points outside the envelope (stale)', target: 'P-101',
     apply(p) {
       remove(p, 'vents', 'VT-103');
-      find(p, 'equipment', 'P-101').lotoOverrides = { noVent: [override('L-101', 'Vent via V-101')] };
+      find(p, 'equipment', 'P-101').lototoOverrides = { noVent: [override('L-101', 'Vent via V-101')] };
     },
     expect: {
       isolation: {
@@ -563,7 +563,7 @@ export const VARIANTS = [
   {
     id: 'M29', description: 'drain/vent override refers to an unknown section', target: 'P-101',
     apply(p) {
-      find(p, 'equipment', 'P-101').lotoOverrides = { noVent: [override('L-999', 'Vent via flange')] };
+      find(p, 'equipment', 'P-101').lototoOverrides = { noVent: [override('L-999', 'Vent via flange')] };
     },
     expect: { refused: ['E_OVERRIDE_SECTION_UNKNOWN'] },
   },
@@ -667,7 +667,7 @@ export const VARIANTS = [
     id: 'M32b', description: 'as M32, cooling water side overridden (by side and by line)', target: 'E-101',
     apply(p) {
       VARIANT_BY_ID.M32.apply(p);
-      find(p, 'equipment', 'E-101').lotoOverrides = {
+      find(p, 'equipment', 'E-101').lototoOverrides = {
         noDrain: [override('E-101', 'Drain via loosened channel head flange', 'cooling-water')],
         noVent: [override('L-111', 'Vent via TI pocket connection')],
       };
@@ -709,7 +709,7 @@ export const VARIANTS = [
     },
   },
   {
-    id: 'M36b', description: 'E-101 without sides also fails a LOTO whose envelope grows into it', target: 'P-101',
+    id: 'M36b', description: 'E-101 without sides also fails a LOTOTO whose envelope grows into it', target: 'P-101',
     apply(p) {
       removeE101Sides(p);
       find(p, 'valves', 'HV-102').type = 'check';
@@ -725,7 +725,7 @@ export const VARIANTS = [
   {
     id: 'M37', description: 'override on E-101 without side', target: 'E-101',
     apply(p) {
-      find(p, 'equipment', 'E-101').lotoOverrides = { noVent: [override('E-101', 'Vent via flange')] };
+      find(p, 'equipment', 'E-101').lototoOverrides = { noVent: [override('E-101', 'Vent via flange')] };
     },
     expect: { refused: ['E_SIDE_REQUIRED'] },
   },
@@ -759,7 +759,7 @@ export const VARIANTS = [
     id: 'M38c', description: 'as M38b with a drain override for the tail pipe', target: 'V-101',
     apply(p) {
       addReliefValve(p, { toAtmosphere: true });
-      find(p, 'equipment', 'V-101').lotoOverrides = { noDrain: [override('L-122', 'Tail pipe self-draining, weep hole at low point')] };
+      find(p, 'equipment', 'V-101').lototoOverrides = { noDrain: [override('L-122', 'Tail pipe self-draining, weep hole at low point')] };
     },
     expect: {
       isolation: {
@@ -814,7 +814,7 @@ export const VARIANTS = [
     apply(p) {
       find(p, 'drains', 'DR-101').destination = 'closed-drain';
       remove(p, 'vents', 'VT-103');
-      find(p, 'equipment', 'P-101').lotoOverrides = { noVent: [override('L-104', 'Vent via PI-101 connection')] };
+      find(p, 'equipment', 'P-101').lototoOverrides = { noVent: [override('L-104', 'Vent via PI-101 connection')] };
     },
     expect: {
       isolation: {

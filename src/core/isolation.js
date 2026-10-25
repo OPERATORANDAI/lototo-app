@@ -265,7 +265,7 @@ function collectEnergySources(graph, walk, points, feeding, issues) {
   }
 
   // A fail-open valve only joins the sections around it when its actuator energy is
-  // registered and isolated in the LOTO, so that it actually opens (CLAUDE.md decision 7).
+  // registered and isolated in the LOTOTO, so that it actually opens (CLAUDE.md decision 7).
   const failOpenValves = [];
   for (const id of sorted(walk.inside)) {
     const { kind, item } = graph.node(id);
@@ -352,7 +352,7 @@ function buildSections(project, graph, walk, targetId, feeding, issues) {
   const accepted = Object.fromEntries(SECTION_RULES.map((r) => [r.override, new Map()]));
   const target = graph.node(targetId).item;
   for (const rule of SECTION_RULES) {
-    for (const o of target.lotoOverrides?.[rule.override] ?? []) {
+    for (const o of target.lototoOverrides?.[rule.override] ?? []) {
       const member = graph.hasNode(o.section) ? memberOf(o.section, o.side) : o.section;
       const i = sectionIndex.get(member);
       if (i === undefined) {

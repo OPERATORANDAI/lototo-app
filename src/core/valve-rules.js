@@ -37,7 +37,7 @@ export function isFailOpenActuated(valve) {
 
 // Whether a valve inside the isolation envelope divides it into sections that each need their
 // own drain and vent (CLAUDE.md decision 7). An isolating valve inside the envelope is closed
-// during the LOTO. Of the non-isolating valves only a fail-open control or on-off valve with
+// during the LOTOTO. Of the non-isolating valves only a fail-open control or on-off valve with
 // registered actuator energy does not split: isolating that energy opens it. FC, FL, none, an
 // unknown fail position, or FO without registered actuator energy all split.
 export function splitsSections(valve, hasActuatorEnergy = false) {

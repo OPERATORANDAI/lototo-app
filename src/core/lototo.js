@@ -1,6 +1,6 @@
-// Builds a language-neutral draft LOTO document from the isolation result.
+// Builds a language-neutral draft LOTOTO document from the isolation result.
 // The document holds ids, enum values and issue codes only; text comes from the renderer and
-// i18n. Steps follow the order fixed in CLAUDE.md "Eisen voor de LOTO-weergave".
+// i18n. Steps follow the order fixed in CLAUDE.md "Eisen voor de LOTOTO-weergave".
 // Status is always CONCEPT; approval is tracked separately against the input hash.
 import { layersNotIncluded, LAYERS_USED } from './completeness.js';
 import { inputHash as computeInputHash } from './hash.js';
@@ -8,7 +8,7 @@ import { generateIsolation } from './isolation.js';
 import { HEADER_DESTINATIONS, ID_COLLECTIONS, itemsOf } from './model.js';
 import { compareStrings } from './order.js';
 
-export const LOTO_FORMAT = 'loto/1';
+export const LOTOTO_FORMAT = 'lototo/1';
 
 const DRAWING_FIELDS = ['id', 'number', 'title', 'revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn'];
 const PATH_ISSUES = new Set(['E_PSV_OUTLET_NOT_ISOLATED', 'E_UNISOLATED_PATH']);
@@ -16,16 +16,16 @@ const SECTION_FOLLOW_UP_ISSUES = new Set(['E_NO_DRAIN', 'E_NO_VENT']);
 const OVERRIDE_ISSUES = { W_NO_DRAIN_OVERRIDDEN: 'noDrain', W_NO_VENT_OVERRIDDEN: 'noVent' };
 const MOTOR_DRIVEN_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator']);
 
-export async function generateLoto(project, targetId, schema, { generatedAt }) {
+export async function generateLototo(project, targetId, schema, { generatedAt }) {
   const isolation = generateIsolation(project, targetId, schema);
-  return buildLoto(project, isolation, { generatedAt, inputHash: await computeInputHash(project) });
+  return buildLototo(project, isolation, { generatedAt, inputHash: await computeInputHash(project) });
 }
 
-export function buildLoto(project, isolation, { generatedAt, inputHash }) {
+export function buildLototo(project, isolation, { generatedAt, inputHash }) {
   const index = indexItems(project);
   const targetItem = index.get(isolation.target);
   const doc = {
-    format: LOTO_FORMAT,
+    format: LOTOTO_FORMAT,
     status: 'CONCEPT',
     refused: isolation.refused,
     usable: isolation.ok && !isolation.refused,
@@ -35,7 +35,7 @@ export function buildLoto(project, isolation, { generatedAt, inputHash }) {
     inputHash,
     labels: labelsOf(project),
     drawings: isolation.refused ? itemsOf(project, 'drawings').map(drawingInfo) : isolation.drawings,
-    layers: { used: [...LAYERS_USED.loto], notIncluded: layersNotIncluded(project, 'loto') },
+    layers: { used: [...LAYERS_USED.lototo], notIncluded: layersNotIncluded(project, 'lototo') },
   };
   if (isolation.refused) return { ...doc, issueGroups: groupIssues(isolation.issues, project) };
 
@@ -55,8 +55,9 @@ export function buildLoto(project, isolation, { generatedAt, inputHash }) {
   const energySources = isolation.energySources.map((id) =>
     energyInfo(index.get(id).item, envelopeEquipment, isolationPoints, failOpenIds),
   );
-  const loto = {
+  const lototo = {
     ...doc,
+    envelopeEquipment: [...envelopeEquipment].sort((a, b) => targetFirst(a, b, isolation.target)),
     isolationPoints,
     energySources,
     failOpenValves: isolation.failOpenValves.map((v) => ({ id: v.ref, energySources: v.energySources })),
@@ -65,9 +66,15 @@ export function buildLoto(project, isolation, { generatedAt, inputHash }) {
     instruments: isolation.instruments.map((id) => instrumentInfo(index.get(id).item)),
     issueGroups: groupIssues(isolation.issues, project),
   };
-  // A LOTO with errors must not be acted on: no steps (CLAUDE.md).
-  loto.steps = loto.usable ? buildSteps(loto, isolation, index) : [];
-  return loto;
+  // A LOTOTO with errors must not be acted on: no steps (CLAUDE.md).
+  lototo.steps = lototo.usable ? buildSteps(lototo, isolation, index) : [];
+  return lototo;
+}
+
+function targetFirst(a, b, targetId) {
+  if (a === targetId) return -1;
+  if (b === targetId) return 1;
+  return compareStrings(a, b);
 }
 
 // Approval state of a stored document against the current project hash.
@@ -76,64 +83,53 @@ export function approvalState(storedDocument, currentHash) {
   return storedDocument.inputHash === currentHash ? 'approved' : 'approval-void';
 }
 
-export function canApprove(loto) {
-  return loto.usable && !loto.refused;
+export function canApprove(lototo) {
+  return lototo.usable && !lototo.refused;
 }
 
-function buildSteps(loto, isolation, index) {
+function buildSteps(lototo, isolation, index) {
   const steps = [{ kind: 'notify' }];
-  const equipmentSources = loto.energySources.filter((s) => s.purpose === 'equipment');
+  const equipmentSources = lototo.energySources.filter((s) => s.purpose === 'equipment');
   const powered = isolation.envelope.nodes
     .filter((id) => index.get(id)?.collection === 'equipment')
     .filter((id) => equipmentSources.some((s) => s.feeds.includes(id)))
-    .sort((a, b) => (a === loto.target.id ? -1 : b === loto.target.id ? 1 : compareStrings(a, b)));
+    .sort((a, b) => targetFirst(a, b, lototo.target.id));
 
   for (const equipment of powered) steps.push({ kind: 'stop', equipment });
   for (const source of equipmentSources) steps.push({ kind: 'isolateEnergy', source: source.id });
-  for (const point of loto.isolationPoints) {
+  for (const point of lototo.isolationPoints) {
     if (point.kind === 'blind') steps.push({ kind: 'blind', point: point.id });
     else if (point.actuated) steps.push({ kind: 'closeActuatedValve', point: point.id });
     else steps.push({ kind: 'closeValve', point: point.id });
   }
-  for (const valve of loto.failOpenValves) {
+  for (const valve of lototo.failOpenValves) {
     steps.push({ kind: 'failOpenIsolate', valve: valve.id }, { kind: 'failOpenVerify', valve: valve.id });
   }
   // Locks and tags go on in one step, after everything is closed and switched off.
   steps.push({
     kind: 'lockAndTag',
-    points: loto.isolationPoints.map((p) => p.id),
-    sources: loto.energySources.map((s) => s.id),
+    points: lototo.isolationPoints.map((p) => p.id),
+    sources: lototo.energySources.map((s) => s.id),
   });
   // Vent first: depressurise, and let air in so the section can drain.
-  for (const s of loto.sections) {
+  for (const s of lototo.sections) {
     for (const vent of s.vents) steps.push({ kind: 'vent', section: s.number, vent: vent.id });
     for (const terminal of s.openEnds) steps.push({ kind: 'ventOpenEnd', section: s.number, terminal });
     if (s.vents.length === 0 && s.openEnds.length === 0) {
       for (const override of s.overrides.noVent) steps.push({ kind: 'ventOverride', section: s.number, override });
     }
   }
-  for (const s of loto.sections) {
+  for (const s of lototo.sections) {
     for (const drain of s.drains) steps.push({ kind: 'drain', section: s.number, drain: drain.id });
     if (s.drains.length === 0) {
       for (const override of s.overrides.noDrain) steps.push({ kind: 'drainOverride', section: s.number, override });
     }
   }
-  // Zero energy: start test and pressure inside the envelope at zero.
-  for (const equipment of powered) {
-    const type = index.get(equipment).item.type;
-    steps.push({
-      kind: 'verifyNoStart',
-      equipment,
-      motor: MOTOR_DRIVEN_EQUIPMENT.has(type),
-      electrical: equipmentSources.some((s) => s.feeds.includes(equipment) && s.kind === 'electrical'),
-    });
-  }
-  const pressureInstruments = loto.instruments.filter((i) => i.type.toUpperCase().startsWith('P')).map((i) => i.id);
-  steps.push(pressureInstruments.length > 0 ? { kind: 'verifyPressure', instruments: pressureInstruments } : { kind: 'verifyNoFlow' });
+  steps.push({ kind: 'tryOut', checks: tryOutChecks(lototo, powered, equipmentSources, index) });
 
   // A drain to a closed header does not stay open (CLAUDE.md decision 10).
   let headerDrains = 0;
-  for (const s of loto.sections) {
+  for (const s of lototo.sections) {
     const atmosphericVents = [...s.vents.filter((v) => v.destination === 'atmosphere').map((v) => v.id), ...s.openEnds];
     for (const drain of s.drains.filter((d) => HEADER_DESTINATIONS.has(d.destination))) {
       steps.push({ kind: 'closeHeaderDrain', section: s.number, drain: drain.id, vents: atmosphericVents });
@@ -142,6 +138,45 @@ function buildSteps(loto, isolation, index) {
   }
   steps.push({ kind: 'keepOpen', exceptHeaderDrains: headerDrains > 0 });
   return steps;
+}
+
+// Try Out (CLAUDE.md decision 11): a mandatory step, every check signed off with name and date,
+// split per kind of energy.
+function tryOutChecks(lototo, powered, equipmentSources, index) {
+  const checks = [];
+  for (const equipment of powered) {
+    const kinds = equipmentSources.filter((s) => s.feeds.includes(equipment)).map((s) => s.kind);
+    const energy = kinds.includes('electrical') ? 'electrical' : kinds[0];
+    const motor = MOTOR_DRIVEN_EQUIPMENT.has(index.get(equipment).item.type);
+    checks.push({ energy, check: 'startTest', equipment, motor });
+    checks.push({ energy, check: 'controlsOff', equipment });
+    if (energy === 'electrical') checks.push({ energy, check: 'voltageTest', equipment });
+  }
+  // Pressure per section: each section is depressurised separately, so it is verified separately.
+  for (const s of lototo.sections) {
+    const members = new Set(s.members);
+    const gauges = lototo.instruments
+      .filter((i) => i.type.toUpperCase().startsWith('P') && members.has(attachmentMember(index.get(i.id).item, index)))
+      .map((i) => i.id);
+    checks.push({
+      energy: 'pressure',
+      check: 'pressure',
+      section: s.number,
+      gauges,
+      vents: s.vents.map((v) => v.id),
+      openEnds: s.openEnds,
+      ventOverrides: s.vents.length === 0 && s.openEnds.length === 0 ? s.overrides.noVent : [],
+    });
+  }
+  const equipment = lototo.envelopeEquipment;
+  checks.push({ energy: 'temperature', check: 'cooled', equipment });
+  return checks;
+}
+
+// Section member an attachment belongs to: a line id, an equipment side, or a node id.
+function attachmentMember(item, index) {
+  const host = index.get(item.attachedTo);
+  return host?.collection === 'equipment' && host.item.sides ? `${item.attachedTo}#${item.side}` : item.attachedTo;
 }
 
 // Follow-up issues are shown under their cause (CLAUDE.md): drain/vent errors of a section
@@ -232,13 +267,13 @@ function pointInfo(point, item, project) {
   };
 }
 
-// Why a source is in this LOTO decides which step isolates it.
+// Why a source is in this LOTOTO decides which step isolates it.
 function energyInfo(source, envelopeEquipment, isolationPoints, failOpenIds) {
   let purpose;
   if (source.feeds.some((id) => envelopeEquipment.has(id))) purpose = 'equipment';
   else if (isolationPoints.some((p) => p.actuatorSources.includes(source.id))) purpose = 'isolation-point-actuator';
   else if (source.feeds.some((id) => failOpenIds.has(id))) purpose = 'fail-open-actuator';
-  else throw new Error(`Energy source ${source.id} has no purpose in this LOTO`);
+  else throw new Error(`Energy source ${source.id} has no purpose in this LOTOTO`);
   return {
     id: source.id,
     kind: source.kind,

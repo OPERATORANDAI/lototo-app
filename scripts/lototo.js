@@ -1,13 +1,13 @@
-// Development helper: print a draft LOTO as Markdown.
-// Usage: node scripts/loto.js <project.json> <target-id> [nl|en] [generated-at]
+// Development helper: print a draft LOTOTO as Markdown.
+// Usage: node scripts/lototo.js <project.json> <target-id> [nl|en] [generated-at]
 import { readFileSync } from 'node:fs';
-import { generateLoto } from '../src/core/loto.js';
-import { renderLotoMarkdown } from '../src/core/loto-render.js';
+import { generateLototo } from '../src/core/lototo.js';
+import { renderLototoMarkdown } from '../src/core/lototo-render.js';
 import { createTranslator } from '../src/i18n/i18n.js';
 
 const [projectPath, targetId, language = 'nl', generatedAt = new Date().toISOString()] = process.argv.slice(2);
 if (!projectPath || !targetId) {
-  console.error('Usage: node scripts/loto.js <project.json> <target-id> [nl|en] [generated-at]');
+  console.error('Usage: node scripts/lototo.js <project.json> <target-id> [nl|en] [generated-at]');
   process.exit(2);
 }
 
@@ -20,6 +20,6 @@ const t = createTranslator({
   language,
 });
 
-const loto = await generateLoto(readJson(projectPath), targetId, schema, { generatedAt });
-process.stdout.write(renderLotoMarkdown(loto, t));
-process.exitCode = loto.usable ? 0 : 1;
+const lototo = await generateLototo(readJson(projectPath), targetId, schema, { generatedAt });
+process.stdout.write(renderLototoMarkdown(lototo, t));
+process.exitCode = lototo.usable ? 0 : 1;

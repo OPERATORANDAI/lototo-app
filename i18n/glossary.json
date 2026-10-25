@@ -66,6 +66,9 @@
   "severity.warning": { "nl": "WAARSCHUWING", "en": "WARNING" },
   "severity.info": { "nl": "INFO", "en": "INFO" },
 
+  "tryOutEnergy.pressure": { "nl": "druk", "en": "pressure" },
+  "tryOutEnergy.temperature": { "nl": "temperatuur", "en": "temperature" },
+
   "overrideKind.noDrain": { "nl": "aftap", "en": "drain" },
   "overrideKind.noVent": { "nl": "vent", "en": "vent" },
 
