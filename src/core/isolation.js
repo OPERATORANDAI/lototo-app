@@ -7,14 +7,13 @@
 // issue, and a project that fails validation produces no isolation list at all.
 import { buildGraph } from './graph.js';
 import { ERROR, INFO, WARNING, hasErrors, issue, sortIssues } from './issues.js';
-import { ATTACHMENT_COLLECTIONS, HEADER_DESTINATIONS, NODE_COLLECTIONS, isPressureGauge, itemsOf } from './model.js';
+import { ATTACHMENT_COLLECTIONS, HEADER_DESTINATIONS, NODE_COLLECTIONS, drawingSummary, isPressureGauge, itemsOf } from './model.js';
 import { compareStrings } from './order.js';
 import { validateProject } from './validate.js';
 import { canIsolate, isFailOpenActuated, splitsSections } from './valve-rules.js';
 
 // Equipment that cannot exist without an energy supply (CLAUDE.md decision 4).
 const ENERGY_REQUIRED_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator', 'electric-heater']);
-const DRAWING_FIELDS = ['id', 'number', 'title', 'revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn'];
 
 // Each section needs a drain and a vent (CLAUDE.md decisions 3 and 7). An open end to
 // atmosphere counts as a vent, never as a drain (decision 9).
@@ -404,7 +403,7 @@ function touchedDrawings(project, walk, points, attachmentIds) {
   return itemsOf(project, 'drawings')
     .filter((d) => drawingIds.has(d.id))
     .sort((a, b) => compareStrings(a.id, b.id))
-    .map((d) => Object.fromEntries(DRAWING_FIELDS.filter((f) => d[f] !== undefined).map((f) => [f, d[f]])));
+    .map(drawingSummary);
 }
 
 class DisjointSets {

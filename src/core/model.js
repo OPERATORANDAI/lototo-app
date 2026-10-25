@@ -42,6 +42,18 @@ export function itemsOf(project, collection) {
   return Array.isArray(project[collection]) ? project[collection] : [];
 }
 
+// Drawing data shown on every LOTOTO. Of an attached file: name, type and hash, never its content.
+const DRAWING_FIELDS = ['id', 'number', 'title', 'revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn'];
+
+export function drawingSummary(drawing) {
+  const summary = Object.fromEntries(DRAWING_FIELDS.filter((f) => drawing[f] !== undefined).map((f) => [f, drawing[f]]));
+  const file = drawing.file;
+  if (file !== null && typeof file === 'object') {
+    summary.file = { name: file.name, mediaType: file.mediaType, sha256: file.sha256, included: typeof file.data === 'string' };
+  }
+  return summary;
+}
+
 // The P&ID layer is present when there is at least one drawing and one graph node.
 export function hasPidData(project) {
   const hasNodes = Object.keys(NODE_COLLECTIONS).some((c) => itemsOf(project, c).length > 0);

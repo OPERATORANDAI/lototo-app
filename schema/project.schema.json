@@ -77,7 +77,23 @@
         "asBuiltVerifiedBy": { "type": "string" },
         "asBuiltVerifiedOn": { "$ref": "#/$defs/date" },
         "partial": { "type": "boolean" },
-        "source": { "enum": ["manual", "dexpi"] }
+        "source": { "enum": ["manual", "dexpi"] },
+        "numberFromFileName": { "type": "boolean", "description": "The number was proposed from the file name and is still to be checked by the user" },
+        "file": { "$ref": "#/$defs/drawingFile" }
+      }
+    },
+
+    "drawingFile": {
+      "type": "object",
+      "description": "PDF or image of the drawing, a reference for manual entry. Only sha256 counts for the input hash; data (base64) may be left out of an export.",
+      "required": ["name", "mediaType", "size", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "File name, only a label" },
+        "mediaType": { "enum": ["application/pdf", "image/png", "image/jpeg"] },
+        "size": { "type": "integer", "description": "Bytes" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "data": { "type": "string", "description": "File content, base64" }
       }
     },
 

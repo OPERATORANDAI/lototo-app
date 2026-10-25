@@ -78,5 +78,19 @@
   "field.asBuiltVerifiedOn": { "nl": "as-built geverifieerd op", "en": "as-built verified on" },
   "field.mechanicalLock": { "nl": "mechanische borging", "en": "mechanical lock" },
 
-  "side": { "nl": "zijde", "en": "side" }
+  "side": { "nl": "zijde", "en": "side" },
+  "side.process": { "nl": "proceszijde", "en": "process side" },
+  "side.cooling-water": { "nl": "koelwaterzijde", "en": "cooling water side" },
+  "side.shell": { "nl": "mantelzijde", "en": "shell side" },
+  "side.tube": { "nl": "pijpzijde", "en": "tube side" },
+  "side.jacket": { "nl": "mantel", "en": "jacket" },
+  "side.heating-medium": { "nl": "verwarmingsmediumzijde", "en": "heating medium side" },
+  "side.cooling-medium": { "nl": "koelmediumzijde", "en": "cooling medium side" },
+  "side.steam": { "nl": "stoomzijde", "en": "steam side" },
+  "side.condensate": { "nl": "condensaatzijde", "en": "condensate side" },
+  "side.hot": { "nl": "warme zijde", "en": "hot side" },
+  "side.cold": { "nl": "koude zijde", "en": "cold side" },
+  "field.sha256": { "nl": "SHA-256", "en": "SHA-256" },
+  "field.size": { "nl": "bestandsgrootte", "en": "file size" },
+  "field.mediaType": { "nl": "bestandstype", "en": "file type" }
 }

@@ -133,6 +133,12 @@
   "ui.field.approval": "Goedkeuring",
   "ui.field.schemaVersion": "Schemaversie",
   "ui.field.project": "Project",
+  "ui.field.numberFromFileName": "Nummer uit bestandsnaam (nog controleren)",
+  "ui.field.file": "Tekeningbestand",
+  "ui.field.mediaType": "Bestandstype",
+  "ui.field.size": "Bestandsgrootte",
+  "ui.field.sha256": "SHA-256",
+  "ui.field.data": "Bestandsinhoud",
 
   "lototo.title": "Concept-LOTOTO {target}",
   "lototo.subtitle": "Lock Out, Tag Out, Try Out",
@@ -150,6 +156,8 @@
 
   "lototo.h.drawings": "Tekeningen (P&ID)",
   "lototo.drawing": "{number} rev. {revision} van {revisionDate} — as-built geverifieerd door {verifiedBy} op {verifiedOn}",
+  "lototo.drawingFile": "bestand {name}, SHA-256 {sha256}",
+  "lototo.drawingFile.notIncluded": "bestand {name}, SHA-256 {sha256} (tekening niet in dit projectbestand)",
 
   "lototo.h.layers": "Lagen",
   "lototo.layers.used": "Gebruikt: {layers}.",
@@ -188,6 +196,8 @@
   "lototo.col.drains": "Aftap",
   "lototo.section.name": "Sectie {n}",
   "lototo.section.ref": "sectie {n} ({members})",
+  "lototo.section.between": "tussen {points}",
+  "lototo.and": "en",
   "lototo.openEnd": "open eind {terminal}",
   "lototo.override.cell": "alternatieve methode: {method}",
 
@@ -287,6 +297,9 @@
   "issue.I_INSTRUMENTS_AFFECTED": "Geraakte instrumenten: {refs}.",
   "issue.E_OVERRIDE_SECTION_INVALID": "Overrule ({override}) bij {refs} wijst naar {section}: dat is geen sectie binnen deze isolatiegrens (verouderd of ongeldig).",
   "issue.I_OVERRIDE_NOT_NEEDED": "Overrule ({override}) voor {refs} is niet nodig: de sectie heeft er een.",
+  "issue.E_DRAWING_FILE_MISMATCH": "Tekeningbestand {name} bij {refs} klopt niet met wat is vastgelegd ({field}: vastgelegd {recorded}, werkelijk {actual}). Het bestand is gewijzigd of beschadigd; voeg de tekening opnieuw toe.",
+  "issue.E_DRAWING_FILE_DATA_INVALID": "Tekeningbestand {name} bij {refs} is onleesbaar (geen geldige base64). Voeg de tekening opnieuw toe.",
+  "issue.I_DRAWING_FILE_NOT_INCLUDED": "Tekeningbestand {name} bij {refs} zit niet in dit projectbestand; de SHA-256 is wel vastgelegd.",
   "issue.W_NO_DRAIN_OVERRIDDEN": "Geen aftap in {refs}; leegmaken volgens alternatieve methode: {overrides}.",
   "issue.W_NO_VENT_OVERRIDDEN": "Geen vent in {refs}; drukloos maken volgens alternatieve methode: {overrides}.",
   "issue.E_NO_DRAIN": "Geen aftap in {refs}: leegmaken is niet aantoonbaar. Voeg een aftap toe of leg een alternatieve methode vast.",

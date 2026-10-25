@@ -248,6 +248,30 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
   banner NIET BRUIKBAAR. Een geweigerde LOTO bevat alleen meldingen.
 - Invoerhash: SHA-256 over canonieke JSON van het project, zonder `documents`. Volgorde van
   arrays telt mee: elke wijziging, ook herordenen, laat een goedkeuring vervallen (conservatief).
+  Van een tekeningbestand telt **alleen de `sha256`** mee, niet de naam, het type, de grootte of
+  de inhoud (akkoord gebruiker 2026-10-25): hernoemen of de tekening weglaten uit een export laat
+  de goedkeuring niet vervallen, een ander bestand wel.
+- Secties worden benoemd met hun grenzen: "tussen HV-101 en NRV-101" (de knooppunten direct
+  buiten de sectie). Zijden heten naar de woordenlijst (`side.<id>`, bv. koelwaterzijde); een
+  onbekende zijde-id toont de omschrijving uit de invoer, anders de id.
+- Datum en tijd in de notatie van de uitvoertaal, lokale tijd: nl "25-10-2026 13:22",
+  en "25 Oct 2026, 13:22" (`src/core/format.js`).
+
+**Tekeningbestand (PDF of afbeelding bij een P&ID; akkoord gebruiker 2026-10-25)**
+- "P&ID toevoegen" accepteert elk bestand; de soort wordt bepaald uit de **inhoud**, niet uit de
+  naam. DEXPI/XML wordt ingelezen (stap 7; tot dan een melding). PDF, PNG of JPEG: "Automatisch
+  herkennen komt later. Voer de P&ID handmatig in; de tekening wordt ernaast getoond als hulp."
+  Onbekende soort → melding, nooit stil.
+- Het tekeningbestand bepaalt nooit iets aan de isolatie; het is alleen hulp bij het invoeren.
+- Altijd vastgelegd: naam (alleen een label), type, grootte en **SHA-256** (`drawing.file`).
+  De SHA-256 staat op elke LOTOTO bij de tekeninggegevens.
+- De inhoud (`data`, base64) gaat standaard mee in de JSON-export, met een vinkje "tekening
+  weglaten (kleiner bestand)" (stap 6). Zonder inhoud: info `I_DRAWING_FILE_NOT_INCLUDED`.
+- Klopt de inhoud niet met de vastgelegde SHA-256, grootte of soort → error
+  `E_DRAWING_FILE_MISMATCH`; onleesbare inhoud → error `E_DRAWING_FILE_DATA_INVALID`. Zo'n fout
+  blokkeert elke LOTOTO, zoals elke fout in het project.
+- Een tekeningnummer dat uit de bestandsnaam is voorgesteld, wordt gemarkeerd
+  (`numberFromFileName`) en zichtbaar getoond als "uit bestandsnaam – controleer".
 
 **Verbindingsregels (aantal leidingen per element)**
 | element | verwacht | afwijking |
@@ -276,14 +300,47 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      gemarkeerd (grens en isolatiepunten).
    - Het controlepaneel toont live `validateProject` en de volledigheidsmeter.
    - Wijzigingen worden nog niet bewaard (stap 6); de UI meldt dat zichtbaar.
-6. IndexedDB + JSON-export/import
+   Herziening van de interface (akkoord gebruiker 2026-10-25), zie "Interface" hieronder:
+   - 5a. Vastleggen en kernfuncties zonder UI: tekeningbestand in het schema, invoerhash,
+     bestandscontrole, gereed-status, sectiegrenzen, zijdenamen, datumnotatie.
+   - 5b. Schermopbouw en stap 1 Documenten, inclusief "P&ID toevoegen".
+   - 5c. Stap 2 Controleren (schema/tekening, bevindingen, details / bewerken).
+   - 5d. Stap 3 LOTOTO maken en de A4-kaart (afdrukken, Markdown-export).
+6. IndexedDB + JSON-export/import (tekening standaard mee, vinkje "tekening weglaten")
 7. DEXPI-import
-8. Service worker + printweergave
+8. Service worker (de printweergave is naar 5d verplaatst)
 
-Na elke stap: tests draaien, commit, stoppen voor controle door de gebruiker.
+Na elke (deel)stap: tests draaien, browsercontrole, commit en push, stoppen voor controle door
+de gebruiker.
 
-Faalvarianten van de voorbeeldunit (M1…M40) met verwachte uitkomst staan centraal in
-`test/helpers/variants.js`; nieuwe veiligheidsregels krijgen daar altijd een variant.
+Faalvarianten van de voorbeeldunit (M1…M40, en F1…F8 voor het tekeningbestand) met verwachte
+uitkomst staan centraal in `test/helpers/variants.js`; nieuwe veiligheidsregels krijgen daar
+altijd een variant.
+
+## Interface (herzien, akkoord gebruiker 2026-10-25)
+Schets: claude.ai-artifact "LOTOTO-app schermontwerp".
+- **Eén scherm zonder scrollen** op laptops van 1366×768 en 1920×1200 (venster ca. 1366×630 en
+  1920×1060). Bovenbalk met de drie stappen; het werkgebied heeft schermhoogte. Alleen panelen
+  scrollen binnen zichzelf (lange lijsten), en de LOTOTO-kaart scrolt als A4.
+- Documentgerichte flow in drie stappen, met operatortermen in plaats van datamodeltermen:
+  1. **Documenten**: zes gelijke kaarten in één raster (P&ID, HMB, HAZOP, alarmlijst,
+     interlockmatrix, SFC), elk met status en knop Toevoegen. Labels: P&ID rood "Verplicht voor
+     LOTOTO"; SFC en P&ID "Basis voor SOP" (een SOP vereist SFC óf P&ID); overige "Maakt
+     vollediger" (`LAYER_ROLES`). Naast het raster de uitvoer: "LOTOTO maken" gereed / niet
+     gereed met de redenen (`outputReadiness`), "SOP maken" binnenkort.
+  2. **Controleren**: schema en wat de app herkent, bevindingen per apparaat; tagregister en
+     editor onder "Details / bewerken"; wisselen tussen schema en tekening (PDF).
+  3. **LOTOTO maken**: apparaat kiezen in het schema of de lijst; de LOTOTO als opgemaakte kaart
+     in de stijl van een werkvergunning, printbaar op A4; Markdown-export blijft als optie.
+- **Gereed**: LOTOTO is gereed als het project zonder fouten door de validatie komt (P&ID met
+  volledige metadata, geen structuurfout) en de tekeningbestanden kloppen. Niet gereed → stap 3
+  is niet te kiezen en de reden staat bij de uitvoer, met een link naar Controleren.
+- **LOTOTO-kaart**: kopblok (installatie, apparaat, P&ID-revisie met tekening-SHA-256,
+  invoerkenmerk, rode CONCEPT-balk, leeg veld werkvergunningnummer); energiesoorten met kleur
+  en icoon (elektrisch, druk, temperatuur); "Let op"-kaders met afvinkvakje voor warnings,
+  "Ter info" zonder vakje; isolatietabel (stap, tag, omschrijving, handeling, stand, slotnr.,
+  afvinkvakje; het slotnummer staat op de rij van het punt zelf); try-out per energiesoort
+  (naam, datum, paraaf).
 
 ## Tweetaligheid (NL/EN)
 - Geen hardcoded teksten: sleutels + `i18n/nl.json` en `i18n/en.json`.
@@ -306,6 +363,8 @@ basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
   verwijderd → vents en aftappen sluiten → isolatiepunten openen in de juiste volgorde → breaker
   in → bedieningsschakelaar controleren.
 - **Persoonlijk slot per werknemer**: elke werknemer brengt een eigen slot aan (groepsvergrendeling).
+- **Isolatiegrens en slotjes op het P&ID-schema** tonen (welke afsluiters/breaker op slot, welk
+  deel binnen de grens valt), afgeleid uit de gegenereerde LOTOTO (besluit gebruiker 2026-10-25).
 
 ## Werkwijze voor Claude
 - Eerst een plan voorleggen en akkoord vragen, dan pas bouwen.

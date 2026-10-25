@@ -50,3 +50,19 @@ test('any data change, including reordering an array, changes the hash', async (
   reordered.valves.reverse();
   assert.notEqual(await inputHash(reordered), base);
 });
+
+test('drawing file: only its SHA-256 counts; renaming it or leaving its content out does not change the hash', async () => {
+  const { TEST_DRAWING_FILE } = await import('./helpers/variants.js');
+  const withFile = (changes) => {
+    const project = loadExample();
+    project.drawings[0].file = { ...TEST_DRAWING_FILE, ...changes };
+    for (const [key, value] of Object.entries(changes)) if (value === undefined) delete project.drawings[0].file[key];
+    return inputHash(project);
+  };
+  const base = await withFile({});
+  assert.notEqual(base, await inputHash(loadExample()), 'attaching a file changes the hash');
+  assert.equal(await withFile({ name: 'renamed copy.pdf' }), base);
+  assert.equal(await withFile({ data: undefined }), base);
+  assert.equal(await withFile({ size: 1, mediaType: 'image/png' }), base);
+  assert.notEqual(await withFile({ sha256: 'f'.repeat(64) }), base, 'another file voids an approval');
+});

@@ -10,6 +10,9 @@
 //                   params.section. Section refs are the sorted section members: line and node
 //                   ids, and "<equipment>#<side>" for an equipment side.
 
+import { bytesToBase64 } from '../../src/core/drawing-file.js';
+import { sha256HexBytes } from '../../src/core/hash.js';
+
 const DWG = 'PID-101';
 const SIGNED = { by: 'Demo Approver', on: '2026-10-01' };
 
@@ -840,3 +843,71 @@ export const VARIANTS = [
 ];
 
 export const VARIANT_BY_ID = Object.fromEntries(VARIANTS.map((v) => [v.id, v]));
+
+// ---------- Drawing file variants (CLAUDE.md "Tekeningbestand") ----------
+// Checked when a LOTOTO is generated (src/core/drawing-file.js), not by validateProject.
+// expect.refused  error codes with which every LOTOTO is refused;
+// expect.infos    info codes the LOTOTO carries (and then it stays usable).
+
+const PDF_BYTES = new TextEncoder().encode('%PDF-1.4\n% LOTOTO test drawing\n%%EOF\n');
+const PNG_BYTES = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+const PDF_SHA256 = await sha256HexBytes(PDF_BYTES);
+
+export const TEST_DRAWING_FILE = Object.freeze({
+  name: 'PID-101-001.pdf', mediaType: 'application/pdf', size: PDF_BYTES.length, sha256: PDF_SHA256,
+  data: bytesToBase64(PDF_BYTES),
+});
+
+function attachFile(p, changes = {}) {
+  const file = { ...TEST_DRAWING_FILE, ...changes };
+  for (const [key, value] of Object.entries(changes)) if (value === undefined) delete file[key];
+  find(p, 'drawings', DWG).file = file;
+}
+
+export const DRAWING_FILE_VARIANTS = [
+  {
+    id: 'F1', description: 'embedded PDF that matches its hash, size and type', target: 'P-101',
+    apply(p) { attachFile(p); },
+    expect: { infos: [] },
+  },
+  {
+    id: 'F2', description: 'file recorded without embedded copy: usable, stated as info', target: 'P-101',
+    apply(p) { attachFile(p, { data: undefined }); },
+    expect: { infos: ['I_DRAWING_FILE_NOT_INCLUDED'] },
+  },
+  {
+    id: 'F3', description: 'embedded content changed after hashing', target: 'P-101',
+    apply(p) { attachFile(p, { data: bytesToBase64(new TextEncoder().encode('%PDF-1.4\n% another drawing\n%%EOF\n')) }); },
+    expect: { refused: ['E_DRAWING_FILE_MISMATCH'] },
+  },
+  {
+    id: 'F4', description: 'recorded size differs from the embedded content', target: 'P-101',
+    apply(p) { attachFile(p, { size: PDF_BYTES.length + 1 }); },
+    expect: { refused: ['E_DRAWING_FILE_MISMATCH'] },
+  },
+  {
+    id: 'F5', description: 'recorded as PNG, content is a PDF', target: 'P-101',
+    apply(p) { attachFile(p, { mediaType: 'image/png' }); },
+    expect: { refused: ['E_DRAWING_FILE_MISMATCH'] },
+  },
+  {
+    id: 'F6', description: 'embedded content is not valid base64', target: 'P-101',
+    apply(p) { attachFile(p, { data: 'not base64!' }); },
+    expect: { refused: ['E_DRAWING_FILE_DATA_INVALID'] },
+  },
+  {
+    id: 'F7', description: 'embedded content of an unknown type (plain text) with matching size', target: 'E-101',
+    apply(p) {
+      const text = new TextEncoder().encode('just text');
+      attachFile(p, { data: bytesToBase64(text), size: text.length });
+    },
+    expect: { refused: ['E_DRAWING_FILE_MISMATCH'] },
+  },
+  {
+    id: 'F8', description: 'a mismatching file blocks the LOTOTO of every equipment, also of V-101', target: 'V-101',
+    apply(p) {
+      attachFile(p, { data: bytesToBase64(PNG_BYTES), size: PNG_BYTES.length, mediaType: 'image/png' });
+    },
+    expect: { refused: ['E_DRAWING_FILE_MISMATCH'] },
+  },
+];

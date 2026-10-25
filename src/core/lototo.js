@@ -3,14 +3,15 @@
 // i18n. Steps follow the order fixed in CLAUDE.md "Eisen voor de LOTOTO-weergave".
 // Status is always CONCEPT; approval is tracked separately against the input hash.
 import { layersNotIncluded, LAYERS_USED } from './completeness.js';
+import { verifyDrawingFiles } from './drawing-file.js';
 import { inputHash as computeInputHash } from './hash.js';
 import { generateIsolation } from './isolation.js';
-import { HEADER_DESTINATIONS, ID_COLLECTIONS, isPressureGauge, itemsOf } from './model.js';
+import { hasErrors, sortIssues } from './issues.js';
+import { HEADER_DESTINATIONS, ID_COLLECTIONS, drawingSummary, isPressureGauge, itemsOf } from './model.js';
 import { compareStrings } from './order.js';
 
 export const LOTOTO_FORMAT = 'lototo/1';
 
-const DRAWING_FIELDS = ['id', 'number', 'title', 'revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn'];
 const PATH_ISSUES = new Set(['E_PSV_OUTLET_NOT_ISOLATED', 'E_UNISOLATED_PATH']);
 const SECTION_FOLLOW_UP_ISSUES = new Set(['E_NO_DRAIN', 'E_NO_VENT']);
 const OVERRIDE_ISSUES = { W_NO_DRAIN_OVERRIDDEN: 'noDrain', W_NO_VENT_OVERRIDDEN: 'noVent' };
@@ -19,8 +20,17 @@ const MOTOR_DRIVEN_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator']
 const STORED_ENERGY_KINDS = ['pneumatic', 'hydraulic'];
 
 export async function generateLototo(project, targetId, schema, { generatedAt }) {
-  const isolation = generateIsolation(project, targetId, schema);
+  const isolation = withFileIssues(generateIsolation(project, targetId, schema), await verifyDrawingFiles(project));
   return buildLototo(project, isolation, { generatedAt, inputHash: await computeInputHash(project) });
+}
+
+// A drawing file that does not match its recorded hash blocks every LOTOTO, like any other
+// error in the project; other file issues are added to the LOTOTO's issues.
+function withFileIssues(isolation, fileIssues) {
+  if (fileIssues.length === 0) return isolation;
+  const issues = sortIssues([...isolation.issues, ...fileIssues]);
+  if (isolation.refused || !hasErrors(fileIssues)) return { ...isolation, ok: isolation.ok && !hasErrors(fileIssues), issues };
+  return { ok: false, refused: true, status: isolation.status, target: isolation.target, issues };
 }
 
 export function buildLototo(project, isolation, { generatedAt, inputHash }) {
@@ -36,7 +46,8 @@ export function buildLototo(project, isolation, { generatedAt, inputHash }) {
     generatedAt,
     inputHash,
     labels: labelsOf(project),
-    drawings: isolation.refused ? itemsOf(project, 'drawings').map(drawingInfo) : isolation.drawings,
+    sideDescriptions: sideDescriptionsOf(project),
+    drawings: isolation.refused ? itemsOf(project, 'drawings').map(drawingSummary) : isolation.drawings,
     layers: { used: [...LAYERS_USED.lototo], notIncluded: layersNotIncluded(project, 'lototo') },
   };
   if (isolation.refused) return { ...doc, issueGroups: groupIssues(isolation.issues, project) };
@@ -44,6 +55,7 @@ export function buildLototo(project, isolation, { generatedAt, inputHash }) {
   const sections = isolation.sections.map((s, i) => ({
     number: i + 1,
     members: s.members,
+    boundaries: sectionBoundaries(s.members, project, index),
     drains: s.drains.map((id) => attachmentInfo(index.get(id).item)),
     vents: s.vents.map((id) => attachmentInfo(index.get(id).item)),
     openEnds: s.openEnds,
@@ -240,12 +252,32 @@ export function labelsOf(project) {
   return labels;
 }
 
-function equipmentInfo(item) {
-  return { id: item.id, type: item.type, description: item.description ?? null };
+// Description per equipment side ("<equipment>#<side>"), the fallback name of a side whose id
+// has no glossary term.
+export function sideDescriptionsOf(project) {
+  const descriptions = {};
+  for (const equipment of itemsOf(project, 'equipment')) {
+    for (const side of equipment.sides ?? []) descriptions[`${equipment.id}#${side.id}`] = side.description ?? null;
+  }
+  return descriptions;
 }
 
-function drawingInfo(d) {
-  return Object.fromEntries(DRAWING_FIELDS.filter((f) => d[f] !== undefined).map((f) => [f, d[f]]));
+// Nodes just outside a section, i.e. the splitters and isolation points that bound it, so a
+// section can be named "between HV-101 and NRV-101".
+function sectionBoundaries(members, project, index) {
+  const inSection = new Set(members);
+  const memberKey = (node, side) => (index.get(node)?.item.sides && side !== undefined ? `${node}#${side}` : node);
+  const outside = new Set();
+  for (const line of itemsOf(project, 'lines')) {
+    if (!inSection.has(line.id)) continue;
+    if (!inSection.has(memberKey(line.from, line.fromSide))) outside.add(line.from);
+    if (!inSection.has(memberKey(line.to, line.toSide))) outside.add(line.to);
+  }
+  return [...outside].sort(compareStrings);
+}
+
+function equipmentInfo(item) {
+  return { id: item.id, type: item.type, description: item.description ?? null };
 }
 
 function attachmentInfo(item) {

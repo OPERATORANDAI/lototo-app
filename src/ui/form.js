@@ -23,6 +23,8 @@ const ENUM_TERMS = {
 const CSV_FIELDS = new Set(['alarms', 'interlocks']);
 // Side fields and the field naming the equipment they belong to.
 const SIDE_OF = { fromSide: ['from'], toSide: ['to'], side: ['attachedTo', 'section'] };
+// Set by the drawing upload, not typed in a form; the draft keeps their values.
+const HIDDEN_FIELDS = new Set(['drawing.file', 'drawing.numberFromFileName']);
 const ID_REF = '#/$defs/id';
 const DATE_REF = '#/$defs/date';
 
@@ -64,6 +66,7 @@ export function createItemForm({ schema, defName, value, project, isNew, t, labe
   }
 
   function field(name, rawNode, obj, path, required) {
+    if (HIDDEN_FIELDS.has(path)) return null;
     const node = resolve(rawNode);
     if ('const' in node) {
       obj[name] = node.const;

@@ -133,6 +133,12 @@
   "ui.field.approval": "Approval",
   "ui.field.schemaVersion": "Schema version",
   "ui.field.project": "Project",
+  "ui.field.numberFromFileName": "Number from file name (still to check)",
+  "ui.field.file": "Drawing file",
+  "ui.field.mediaType": "File type",
+  "ui.field.size": "File size",
+  "ui.field.sha256": "SHA-256",
+  "ui.field.data": "File content",
 
   "lototo.title": "Draft LOTOTO {target}",
   "lototo.subtitle": "Lock Out, Tag Out, Try Out",
@@ -150,6 +156,8 @@
 
   "lototo.h.drawings": "Drawings (P&ID)",
   "lototo.drawing": "{number} rev. {revision} of {revisionDate} — as-built verified by {verifiedBy} on {verifiedOn}",
+  "lototo.drawingFile": "file {name}, SHA-256 {sha256}",
+  "lototo.drawingFile.notIncluded": "file {name}, SHA-256 {sha256} (drawing not in this project file)",
 
   "lototo.h.layers": "Layers",
   "lototo.layers.used": "Used: {layers}.",
@@ -188,6 +196,8 @@
   "lototo.col.drains": "Drain",
   "lototo.section.name": "Section {n}",
   "lototo.section.ref": "section {n} ({members})",
+  "lototo.section.between": "between {points}",
+  "lototo.and": "and",
   "lototo.openEnd": "open end {terminal}",
   "lototo.override.cell": "alternative method: {method}",
 
@@ -287,6 +297,9 @@
   "issue.I_INSTRUMENTS_AFFECTED": "Affected instruments: {refs}.",
   "issue.E_OVERRIDE_SECTION_INVALID": "Override ({override}) on {refs} points at {section}: that is not a section inside this isolation envelope (stale or invalid).",
   "issue.I_OVERRIDE_NOT_NEEDED": "Override ({override}) for {refs} is not needed: the section has one.",
+  "issue.E_DRAWING_FILE_MISMATCH": "Drawing file {name} of {refs} does not match what was recorded ({field}: recorded {recorded}, actual {actual}). The file was changed or damaged; add the drawing again.",
+  "issue.E_DRAWING_FILE_DATA_INVALID": "Drawing file {name} of {refs} cannot be read (not valid base64). Add the drawing again.",
+  "issue.I_DRAWING_FILE_NOT_INCLUDED": "Drawing file {name} of {refs} is not in this project file; its SHA-256 is recorded.",
   "issue.W_NO_DRAIN_OVERRIDDEN": "No drain in {refs}; empty using the alternative method: {overrides}.",
   "issue.W_NO_VENT_OVERRIDDEN": "No vent in {refs}; depressurise using the alternative method: {overrides}.",
   "issue.E_NO_DRAIN": "No drain in {refs}: emptying cannot be demonstrated. Add a drain or record an alternative method.",

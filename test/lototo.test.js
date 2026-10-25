@@ -202,7 +202,7 @@ test('overridden sections get the alternative method as step', async () => {
     lototo.steps.filter((s) => s.kind.endsWith('Override')).map((s) => `${s.kind} ${s.section}`),
     ['ventOverride 1', 'ventOverride 2', 'drainOverride 1', 'drainOverride 2'],
   );
-  assert.match(renderLototoMarkdown(lototo, t.nl), /maak drukloos volgens de alternatieve methode: Vent via PI-101 connection \(vastgelegd door Demo Approver op 2026-10-01\)/);
+  assert.match(renderLototoMarkdown(lototo, t.nl), /maak drukloos volgens de alternatieve methode: Vent via PI-101 connection \(vastgelegd door Demo Approver op 01-10-2026\)/);
 });
 
 test('open end to atmosphere is used as vent step', async () => {
@@ -280,4 +280,51 @@ test('approval is valid only for the exact input it was given on', async () => {
   assert.equal(approvalState({ ...approved, approval: undefined }, hash), 'concept');
   assert.equal(approvalState({ ...approved, status: 'concept' }, hash), 'concept');
   assert.equal(approvalState(undefined, hash), 'concept');
+});
+
+test('sections are named by the points that bound them', async () => {
+  const p101 = await lototoFor(null, 'P-101');
+  assert.deepEqual(p101.sections.map((s) => s.boundaries), [['HV-101', 'NRV-101'], ['HV-102', 'NRV-101']]);
+  const e101 = await lototoFor(null, 'E-101');
+  assert.deepEqual(e101.sections.map((s) => [s.members[0], s.boundaries]), [
+    ['E-101#cooling-water', ['HV-104', 'HV-105']],
+    ['E-101#process', ['HV-102', 'HV-103']],
+  ]);
+  assert.match(renderLototoMarkdown(p101, t.nl), /\| 1 \| 3"-P-103, 2"-P-104, P-101 \(tussen HV-101 en NRV-101\) \|/);
+  assert.match(renderLototoMarkdown(p101, t.en), /\| 2 \| 2"-P-105 \(between HV-102 and NRV-101\) \|/);
+});
+
+test('side names: glossary term for a known side id, else the side description, else the id', async () => {
+  const known = await lototoFor(null, 'E-101');
+  assert.match(renderLototoMarkdown(known, t.nl), /\| 1 \| E-101 \(koelwaterzijde\), 4"-CW-110, 4"-CW-111 \(tussen HV-104 en HV-105\) \|/);
+  assert.match(renderLototoMarkdown(known, t.en), /\| 2 \| E-101 \(process side\), 2"-P-106/);
+
+  // Cooling water side renamed to an id without glossary term.
+  const renamed = async (description) => {
+    const project = loadExample();
+    const e101 = project.equipment.find((e) => e.id === 'E-101');
+    e101.sides = [{ id: 'process', description: 'Shell side, process liquid' }, { id: 'utility', ...(description && { description }) }];
+    for (const item of [...project.lines, ...project.drains, ...project.vents]) {
+      for (const key of ['fromSide', 'toSide', 'side']) if (item[key] === 'cooling-water') item[key] = 'utility';
+    }
+    const lototo = await generateLototo(project, 'E-101', schema, { generatedAt: AT });
+    assert.equal(lototo.usable, true);
+    return lototo;
+  };
+  const described = await renamed('Tube side, utility water');
+  assert.deepEqual(described.sideDescriptions, {
+    'E-101#process': 'Shell side, process liquid', 'E-101#utility': 'Tube side, utility water',
+  });
+  const text = renderLototoMarkdown(described, t.nl);
+  assert.match(text, /E-101 \(proceszijde\)/, 'a glossary term wins over the description');
+  assert.match(text, /E-101 \(Tube side, utility water\)/, 'no term: the description');
+  assert.match(renderLototoMarkdown(await renamed(undefined), t.nl), /E-101 \(zijde utility\)/, 'no term, no description: the id');
+});
+
+test('generated time and dates in the notation of the output language', async () => {
+  const lototo = await lototoFor(null, 'P-101');
+  const ams = { timeZone: 'Europe/Amsterdam' };
+  assert.match(renderLototoMarkdown(lototo, t.nl, ams), /- Gegenereerd op: 25-10-2026 15:00\n/);
+  assert.match(renderLototoMarkdown(lototo, t.en, ams), /- Generated at: 25 Oct 2026, 15:00\n/);
+  assert.match(renderLototoMarkdown(lototo, t.en, ams), /PID-101-001 rev\. C of 14 Sep 2026/);
 });

@@ -1,9 +1,11 @@
 // Renders a LOTOTO document (src/core/lototo.js) as Markdown in the language of the translator.
 // Tags, line numbers and other plant data are inserted verbatim and never translated.
-// Print/PDF layout follows later; this text form is used for review and tests.
+// Dates and times use the notation of the output language, in local time (timeZone: IANA name,
+// default the runtime's own). This text form is the Markdown export and is used in tests.
+import { formatDate, formatDateTime } from './format.js';
 
-export function renderLototoMarkdown(doc, t) {
-  const r = new Renderer(doc, t);
+export function renderLototoMarkdown(doc, t, { timeZone } = {}) {
+  const r = new Renderer(doc, t, { timeZone });
   return r.render();
 }
 
@@ -14,9 +16,10 @@ export function formatIssue(issue, { labels, sections = [] }, t) {
 }
 
 class Renderer {
-  constructor(doc, t) {
+  constructor(doc, t, { timeZone } = {}) {
     this.doc = doc;
     this.t = t;
+    this.timeZone = timeZone;
     this.out = [];
   }
 
@@ -57,7 +60,7 @@ class Renderer {
     this.line(`- ${t('lototo.f.installation')}: ${installation || t('lototo.none')}`);
     this.line(`- ${t('lototo.f.target')}: ${target}`);
     this.line(`- ${t('lototo.f.status')}: **${t('lototo.status.concept')}**`);
-    this.line(`- ${t('lototo.f.generatedAt')}: ${doc.generatedAt}`);
+    this.line(`- ${t('lototo.f.generatedAt')}: ${formatDateTime(doc.generatedAt, t.language, { timeZone: this.timeZone })}`);
     this.line(`- ${t('lototo.f.inputHash')}: \`${doc.inputHash}\``);
   }
 
@@ -66,13 +69,17 @@ class Renderer {
     const none = t('lototo.none');
     this.heading(t('lototo.h.drawings'));
     for (const d of doc.drawings) {
-      this.line(`- ${t('lototo.drawing', {
+      const drawing = t('lototo.drawing', {
         number: d.number ?? d.id,
         revision: d.revision || none,
-        revisionDate: d.revisionDate || none,
+        revisionDate: d.revisionDate ? this.date(d.revisionDate) : none,
         verifiedBy: d.asBuiltVerifiedBy || none,
-        verifiedOn: d.asBuiltVerifiedOn || none,
-      })}`);
+        verifiedOn: d.asBuiltVerifiedOn ? this.date(d.asBuiltVerifiedOn) : none,
+      });
+      const file = d.file
+        ? `; ${t(d.file.included ? 'lototo.drawingFile' : 'lototo.drawingFile.notIncluded', { name: d.file.name, sha256: d.file.sha256 })}`
+        : '';
+      this.line(`- ${drawing}${file}`);
     }
     if (doc.drawings.length === 0) this.line(`- ${none}`);
   }
@@ -160,7 +167,7 @@ class Renderer {
       [t('lototo.col.section'), t('lototo.col.members'), t('lototo.col.vents'), t('lototo.col.drains')],
       doc.sections.map((s) => [
         String(s.number),
-        this.members(s.members),
+        this.sectionMembers(s),
         this.cell([
           ...s.vents.map((v) => `${this.label(v.id)} (${t(`term.destination.${v.destination}`)})`),
           ...s.openEnds.map((id) => t('lototo.openEnd', { terminal: this.label(id) })),
@@ -291,11 +298,11 @@ class Renderer {
       case 'ventOpenEnd':
         return t('step.ventOpenEnd', { section: step.section, terminal: this.label(step.terminal) });
       case 'ventOverride':
-        return t('step.ventOverride', { section: step.section, ...step.override });
+        return t('step.ventOverride', { section: step.section, ...step.override, on: this.date(step.override.on) });
       case 'drain':
         return t('step.drain', { section: step.section, drain: this.label(step.drain), destination: this.destination(step.section, 'drains', step.drain) });
       case 'drainOverride':
-        return t('step.drainOverride', { section: step.section, ...step.override });
+        return t('step.drainOverride', { section: step.section, ...step.override, on: this.date(step.override.on) });
       case 'tryOut':
         return t('step.tryOut');
       case 'closeHeaderDrain':
@@ -326,7 +333,7 @@ class Renderer {
     const { t } = this;
     if (value === null || value === undefined) return t('lototo.none');
     if (key === 'path') return this.path(value);
-    if (key === 'overrides') return value.map((o) => `${o.method} (${o.by}, ${o.on})`).join('; ');
+    if (key === 'overrides') return value.map((o) => `${o.method} (${o.by}, ${this.date(o.on)})`).join('; ');
     if (Array.isArray(value)) return value.map((v) => this.param(key, v)).join(', ');
     if (typeof value !== 'string') return String(value);
     for (const term of TERM_PARAMS[key] ?? []) {
@@ -343,15 +350,39 @@ class Renderer {
     return refs.map((id) => this.label(id)).join(', ');
   }
 
-  // Section member "<equipment>#<side>" is shown as "<tag> (side <side>)".
+  // Section member "<equipment>#<side>" is shown as "<tag> (<side name>)".
   label(id) {
     const [base, side] = id.split('#');
     const name = this.doc.labels[base] ?? base;
-    return side === undefined ? name : `${name} (${this.t('term.side')} ${side})`;
+    return side === undefined ? name : `${name} (${this.sideName(base, side)})`;
+  }
+
+  // A known side id has a glossary term; otherwise the side's description, otherwise its id.
+  sideName(equipment, side) {
+    const { t } = this;
+    if (t.has(`term.side.${side}`)) return t(`term.side.${side}`);
+    return this.doc.sideDescriptions?.[`${equipment}#${side}`] ?? `${t('term.side')} ${side}`;
   }
 
   members(ids) {
     return ids.map((id) => this.label(id)).join(', ');
+  }
+
+  sectionMembers(section) {
+    const members = this.members(section.members);
+    if (section.boundaries.length === 0) return members;
+    const points = this.list(section.boundaries.map((id) => this.label(id)));
+    return `${members} (${this.t('lototo.section.between', { points })})`;
+  }
+
+  // "A", "A en B", "A, B en C"
+  list(items) {
+    if (items.length <= 1) return items.join('');
+    return `${items.slice(0, -1).join(', ')} ${this.t('lototo.and')} ${items.at(-1)}`;
+  }
+
+  date(value) {
+    return formatDate(value, this.t.language);
   }
 
   path(ids) {

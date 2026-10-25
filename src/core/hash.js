@@ -2,6 +2,8 @@
 // SHA-256 over canonical JSON (object keys sorted, no whitespace). Generated documents are
 // excluded, so recording an approval does not change the hash. Array order is kept: any
 // change, including reordering, voids an approval (conservative, see CLAUDE.md).
+// Of an attached drawing file only its SHA-256 counts: renaming it or leaving the embedded copy
+// out of an export does not void an approval, another file does (CLAUDE.md).
 import { compareStrings } from './order.js';
 
 export function canonicalJson(value) {
@@ -20,11 +22,22 @@ export function canonicalJson(value) {
 }
 
 export async function sha256Hex(text) {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return sha256HexBytes(new TextEncoder().encode(text));
+}
+
+export async function sha256HexBytes(bytes) {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export async function inputHash(project) {
+  return `sha256:${await sha256Hex(canonicalJson(hashedInput(project)))}`;
+}
+
+function hashedInput(project) {
   const { documents, ...input } = project;
-  return `sha256:${await sha256Hex(canonicalJson(input))}`;
+  if (!Array.isArray(input.drawings)) return input;
+  const fileOnlyHash = (d) =>
+    d?.file !== null && typeof d?.file === 'object' ? { ...d, file: { sha256: d.file.sha256 } } : d;
+  return { ...input, drawings: input.drawings.map(fileOnlyHash) };
 }
