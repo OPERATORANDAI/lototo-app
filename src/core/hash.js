@@ -1,0 +1,30 @@
+// Input hash that ties an approval to the exact project data it was based on.
+// SHA-256 over canonical JSON (object keys sorted, no whitespace). Generated documents are
+// excluded, so recording an approval does not change the hash. Array order is kept: any
+// change, including reordering, voids an approval (conservative, see CLAUDE.md).
+import { compareStrings } from './order.js';
+
+export function canonicalJson(value) {
+  if (value === undefined || typeof value === 'function' || typeof value === 'symbol') {
+    throw new Error(`Cannot serialise ${typeof value} to canonical JSON`);
+  }
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    throw new Error(`Cannot serialise non-finite number ${value} to canonical JSON`);
+  }
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const keys = Object.keys(value).filter((k) => value[k] !== undefined).sort(compareStrings);
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export async function sha256Hex(text) {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function inputHash(project) {
+  const { documents, ...input } = project;
+  return `sha256:${await sha256Hex(canonicalJson(input))}`;
+}

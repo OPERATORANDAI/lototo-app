@@ -30,3 +30,9 @@ export const ID_COLLECTIONS = Object.freeze([
 export function itemsOf(project, collection) {
   return Array.isArray(project[collection]) ? project[collection] : [];
 }
+
+// The P&ID layer is present when there is at least one drawing and one graph node.
+export function hasPidData(project) {
+  const hasNodes = Object.keys(NODE_COLLECTIONS).some((c) => itemsOf(project, c).length > 0);
+  return itemsOf(project, 'drawings').length > 0 && hasNodes;
+}

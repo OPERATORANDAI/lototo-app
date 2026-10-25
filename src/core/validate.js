@@ -3,7 +3,7 @@
 // See CLAUDE.md "Vastgelegde beslissingen veiligheidslogica".
 import { validateAgainstSchema } from './schema-check.js';
 import { ERROR, WARNING, issue, sortIssues } from './issues.js';
-import { ATTACHMENT_COLLECTIONS, ID_COLLECTIONS, NODE_COLLECTIONS, itemsOf } from './model.js';
+import { ATTACHMENT_COLLECTIONS, ID_COLLECTIONS, NODE_COLLECTIONS, hasPidData, itemsOf } from './model.js';
 import { ACTUATED_VALVE_TYPES, isOverrideAllowed } from './valve-rules.js';
 
 const PID_REQUIRED_FIELDS = ['revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn'];
@@ -21,13 +21,8 @@ export function validateProject(project, schema) {
   if (schemaErrors.length > 0) {
     return sortIssues(schemaErrors.map((e) => issue(ERROR, 'E_SCHEMA', [], e)));
   }
-  if (!hasPid(project)) return [issue(ERROR, 'E_NO_PID')];
+  if (!hasPidData(project)) return [issue(ERROR, 'E_NO_PID')];
   return sortIssues([...checkPidMetadata(project), ...checkDates(project), ...checkStructure(project)]);
-}
-
-function hasPid(project) {
-  const hasNodes = Object.keys(NODE_COLLECTIONS).some((c) => itemsOf(project, c).length > 0);
-  return itemsOf(project, 'drawings').length > 0 && hasNodes;
 }
 
 function checkPidMetadata(project) {

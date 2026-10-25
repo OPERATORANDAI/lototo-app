@@ -140,7 +140,7 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    datum** (`equipment.lotoOverrides.noDrain[]` / `noVent[]`); een overrule blijft als warning
    met de beschreven methode zichtbaar in de LOTO.
 4. **Roterende apparatuur** (pump, compressor, fan, agitator) en **elektrische verwarmer**
-   (electric-heater) zonder energiebron → error;
+   (electric-heater, akkoord gebruiker 2026-10-25) zonder energiebron → error;
    energiebron zonder isolatievoorziening → error. **Open eind naar atmosfeer** zonder
    isolatie → warning; naar off-page / battery-limit → error (met volledig pad).
 5. **Zijden van een apparaat** (herzien, akkoord gebruiker 2026-10-25; was: één knooppunt).
@@ -198,6 +198,15 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
   direct gevolgd door "klepstand ter plaatse controleren (spindel/standaanwijzer)".
 - Extra apparatuur binnen de grens in een aparte, duidelijk zichtbare sectie, met pad
   (beslissing 2).
+- Volgorde van de stappen (stap 4, ter controle door gebruiker): melden → apparaat stoppen →
+  energiebronnen afschakelen, vergrendelen, labelen (NEN 3140) → isolatiepunten sluiten /
+  blinden → FO-kleppen (actuatorlucht isoleren, klepstand controleren) → per sectie venten
+  (drukloos) → per sectie aftappen (met vent open) → energieloosheid controleren (startpoging,
+  drukmeters, geen uitstroom) → vents en aftappen open houden tijdens het werk.
+- Een LOTO met een fout krijgt **geen stappen**, alleen meldingen en de analysetabellen met de
+  banner NIET BRUIKBAAR. Een geweigerde LOTO bevat alleen meldingen.
+- Invoerhash: SHA-256 over canonieke JSON van het project, zonder `documents`. Volgorde van
+  arrays telt mee: elke wijziging, ook herordenen, laat een goedkeuring vervallen (conservatief).
 
 **Verbindingsregels (aantal leidingen per element)**
 | element | verwacht | afwijking |
@@ -235,6 +244,13 @@ Faalvarianten van de voorbeeldunit (M1…M39) met verwachte uitkomst staan centr
 basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
 (V-101 → P-101 → E-101 met handafsluiters, terugslagklep, aftap, vent en motor via MCC).
 **Niet in MVP:** PDF-herkenning, AI, HAZOP/alarm/interlock/SFC-lagen, SOP-generatie.
+
+## Later (na de MVP)
+- **Luchtkoeler (fin-fan)** als expliciet eenzijdig apparaattype, inclusief de energiebron van
+  de ventilator (besluit gebruiker 2026-10-25: niet in de MVP).
+- Dubbele afsluiting met tussenaftap (double block & bleed) op basis van medium/druk uit HMB.
+- Nozzles per aansluiting (verfijning van de zijden uit beslissing 5).
+- Afvinken van warnings bij goedkeuring vastleggen in het projectbestand.
 
 ## Werkwijze voor Claude
 - Eerst een plan voorleggen en akkoord vragen, dan pas bouwen.

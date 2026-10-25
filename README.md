@@ -36,6 +36,12 @@ No build step and no dependencies. Requires Node.js 22+ for the tests only.
 npm test
 ```
 
+Print a draft LOTO for a piece of equipment as Markdown (`nl` or `en`):
+
+```sh
+node scripts/loto.js examples/unit-101.json P-101 nl
+```
+
 The data model is defined in [`schema/project.schema.json`](schema/project.schema.json).
 A sample unit (V-101 → P-101 → E-101) is in [`examples/unit-101.json`](examples/unit-101.json).
 

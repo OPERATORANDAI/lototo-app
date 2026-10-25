@@ -1,0 +1,79 @@
+{
+  "valveType.manual": { "nl": "handafsluiter", "en": "manual valve" },
+  "valveType.control": { "nl": "regelklep", "en": "control valve" },
+  "valveType.on-off": { "nl": "on/off-klep", "en": "on-off valve" },
+  "valveType.check": { "nl": "terugslagklep", "en": "check valve" },
+  "valveType.safety": { "nl": "veiligheidsklep", "en": "safety valve" },
+  "valveType.unknown": { "nl": "onbekend kleptype", "en": "unknown valve type" },
+
+  "valveBody.gate": { "nl": "schuifafsluiter", "en": "gate valve" },
+  "valveBody.globe": { "nl": "klepafsluiter", "en": "globe valve" },
+  "valveBody.ball": { "nl": "kogelkraan", "en": "ball valve" },
+  "valveBody.butterfly": { "nl": "vlinderklep", "en": "butterfly valve" },
+  "valveBody.plug": { "nl": "plugkraan", "en": "plug valve" },
+  "valveBody.needle": { "nl": "naaldafsluiter", "en": "needle valve" },
+  "valveBody.diaphragm": { "nl": "membraanafsluiter", "en": "diaphragm valve" },
+  "valveBody.other": { "nl": "overig huis", "en": "other body" },
+
+  "blindType.spectacle": { "nl": "brilflens", "en": "spectacle blind" },
+  "blindType.spade": { "nl": "blindschijf (spade)", "en": "spade" },
+  "blindType.blind-flange": { "nl": "blindflens", "en": "blind flange" },
+
+  "equipmentType.vessel": { "nl": "vat", "en": "vessel" },
+  "equipmentType.tank": { "nl": "tank", "en": "tank" },
+  "equipmentType.column": { "nl": "kolom", "en": "column" },
+  "equipmentType.reactor": { "nl": "reactor", "en": "reactor" },
+  "equipmentType.heat-exchanger": { "nl": "warmtewisselaar", "en": "heat exchanger" },
+  "equipmentType.electric-heater": { "nl": "elektrische verwarmer", "en": "electric heater" },
+  "equipmentType.filter": { "nl": "filter", "en": "filter" },
+  "equipmentType.pump": { "nl": "pomp", "en": "pump" },
+  "equipmentType.compressor": { "nl": "compressor", "en": "compressor" },
+  "equipmentType.fan": { "nl": "ventilator", "en": "fan" },
+  "equipmentType.agitator": { "nl": "roerwerk", "en": "agitator" },
+  "equipmentType.other": { "nl": "overig apparaat", "en": "other equipment" },
+
+  "energyKind.electrical": { "nl": "elektrisch", "en": "electrical" },
+  "energyKind.pneumatic": { "nl": "pneumatisch", "en": "pneumatic" },
+  "energyKind.hydraulic": { "nl": "hydraulisch", "en": "hydraulic" },
+  "energyKind.steam": { "nl": "stoom", "en": "steam" },
+  "energyKind.mechanical": { "nl": "mechanisch", "en": "mechanical" },
+  "energyKind.other": { "nl": "overig", "en": "other" },
+
+  "isolationDevice.breaker": { "nl": "vermogensschakelaar", "en": "breaker" },
+  "isolationDevice.isolator-switch": { "nl": "werkschakelaar", "en": "isolator switch" },
+  "isolationDevice.plug": { "nl": "stekker", "en": "plug" },
+  "isolationDevice.valve": { "nl": "afsluiter", "en": "valve" },
+  "isolationDevice.other": { "nl": "overige afschakelvoorziening", "en": "other isolation device" },
+
+  "destination.atmosphere": { "nl": "naar atmosfeer", "en": "to atmosphere" },
+  "destination.open-drain": { "nl": "naar open riool", "en": "to open drain" },
+  "destination.closed-drain": { "nl": "naar gesloten afvoersysteem", "en": "to closed drain" },
+  "destination.flare": { "nl": "naar fakkel", "en": "to flare" },
+  "destination.other": { "nl": "naar overige afvoer", "en": "to other destination" },
+
+  "terminalKind.off-page": { "nl": "tekeningovergang", "en": "off-page connector" },
+  "terminalKind.battery-limit": { "nl": "battery limit", "en": "battery limit" },
+  "terminalKind.atmosphere": { "nl": "open eind naar atmosfeer", "en": "open end to atmosphere" },
+
+  "layer.pid": { "nl": "P&ID", "en": "P&ID" },
+  "layer.hmb": { "nl": "massa- en energiebalans (HMB)", "en": "heat and mass balance (HMB)" },
+  "layer.hazop": { "nl": "HAZOP", "en": "HAZOP" },
+  "layer.alarms": { "nl": "alarmlijst", "en": "alarm list" },
+  "layer.interlocks": { "nl": "interlock-/C&E-matrix", "en": "interlock / C&E matrix" },
+  "layer.sfc": { "nl": "SFC", "en": "SFC" },
+
+  "severity.error": { "nl": "FOUT", "en": "ERROR" },
+  "severity.warning": { "nl": "WAARSCHUWING", "en": "WARNING" },
+  "severity.info": { "nl": "INFO", "en": "INFO" },
+
+  "overrideKind.noDrain": { "nl": "aftap", "en": "drain" },
+  "overrideKind.noVent": { "nl": "vent", "en": "vent" },
+
+  "field.revision": { "nl": "revisienummer", "en": "revision" },
+  "field.revisionDate": { "nl": "revisiedatum", "en": "revision date" },
+  "field.asBuiltVerifiedBy": { "nl": "as-built geverifieerd door", "en": "as-built verified by" },
+  "field.asBuiltVerifiedOn": { "nl": "as-built geverifieerd op", "en": "as-built verified on" },
+  "field.mechanicalLock": { "nl": "mechanische borging", "en": "mechanical lock" },
+
+  "side": { "nl": "zijde", "en": "side" }
+}
