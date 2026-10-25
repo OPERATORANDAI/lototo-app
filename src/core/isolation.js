@@ -10,16 +10,18 @@ import { ERROR, INFO, WARNING, hasErrors, issue, sortIssues } from './issues.js'
 import { ATTACHMENT_COLLECTIONS, NODE_COLLECTIONS, itemsOf } from './model.js';
 import { compareStrings } from './order.js';
 import { validateProject } from './validate.js';
-import { canIsolate, splitsSections } from './valve-rules.js';
+import { canIsolate, isFailOpenActuated, splitsSections } from './valve-rules.js';
 
-const ROTATING_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator']);
+// Equipment that cannot exist without an energy supply (CLAUDE.md decision 4).
+const ENERGY_REQUIRED_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator', 'electric-heater']);
 const HEADER_DESTINATIONS = new Set(['closed-drain', 'flare']);
 const DRAWING_FIELDS = ['id', 'number', 'title', 'revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn'];
 
-// Each section needs a drain and a vent (CLAUDE.md decisions 3 and 7).
+// Each section needs a drain and a vent (CLAUDE.md decisions 3 and 7). An open end to
+// atmosphere counts as a vent, never as a drain (decision 9).
 const SECTION_RULES = [
-  { override: 'noDrain', attachments: 'drains', missing: 'E_NO_DRAIN', overridden: 'W_NO_DRAIN_OVERRIDDEN' },
-  { override: 'noVent', attachments: 'vents', missing: 'E_NO_VENT', overridden: 'W_NO_VENT_OVERRIDDEN' },
+  { override: 'noDrain', satisfiedBy: ['drains'], missing: 'E_NO_DRAIN', overridden: 'W_NO_DRAIN_OVERRIDDEN' },
+  { override: 'noVent', satisfiedBy: ['vents', 'openEnds'], missing: 'E_NO_VENT', overridden: 'W_NO_VENT_OVERRIDDEN' },
 ];
 
 const sorted = (values) => [...values].sort(compareStrings);
@@ -38,16 +40,18 @@ export function generateIsolation(project, targetId, schema) {
   }
 
   const issues = [...validation];
+  const feeding = energyFeeds(project);
   const walk = traverse(graph, targetId);
   checkConnections(graph, walk, targetId, issues);
   const { points, internal } = classifyIsolators(graph, walk, issues);
   const additionalEquipment = checkInsideNodes(graph, walk, targetId, issues);
   checkTerminals(graph, walk, issues);
-  const energySources = collectEnergySources(project, graph, walk, points, issues);
-  const { sections, instruments } = buildSections(project, graph, walk, targetId, issues);
+  const { energySources, failOpenValves } = collectEnergySources(graph, walk, points, feeding, issues);
+  const { sections, instruments } = buildSections(project, graph, walk, targetId, feeding, issues);
 
   const drains = sorted(sections.flatMap((s) => s.drains));
   const vents = sorted(sections.flatMap((s) => s.vents));
+  const openEnds = sorted(sections.flatMap((s) => s.openEnds));
   const allIssues = sortIssues(issues);
   return {
     ok: !hasErrors(allIssues),
@@ -61,8 +65,10 @@ export function generateIsolation(project, targetId, schema) {
     additionalEquipment,
     drains,
     vents,
+    openEnds,
     instruments,
     energySources,
+    failOpenValves,
     drawings: touchedDrawings(project, walk, points, [...drains, ...vents, ...instruments]),
     issues: allIssues,
   };
@@ -96,7 +102,7 @@ function traverse(graph, targetId) {
   const parent = new Map([[targetId, null]]);
   const envelopeLines = new Set();
   const isolatorHits = new Map(); // isolator id -> ids of lines reaching it from inside
-  const terminalHits = []; // { terminal, from }
+  const terminalHits = []; // { terminal, from, line }
   const queue = [targetId];
 
   for (let head = 0; head < queue.length; head++) {
@@ -111,7 +117,7 @@ function traverse(graph, targetId) {
         if (!isolatorHits.has(neighbour)) isolatorHits.set(neighbour, new Set());
         isolatorHits.get(neighbour).add(line);
       } else if (role === 'terminal') {
-        terminalHits.push({ terminal: neighbour, from: current });
+        terminalHits.push({ terminal: neighbour, from: current, line });
       } else {
         inside.add(neighbour);
         parent.set(neighbour, current);
@@ -193,8 +199,10 @@ function checkInsideNodes(graph, walk, targetId, issues) {
         additionalEquipment.push({ ref: id, path });
         issues.push(issue(WARNING, 'W_OTHER_EQUIPMENT_IN_ENVELOPE', [id], { path }));
       }
+      // Without sides, a drain or vent on one side would silently count for the other
+      // (CLAUDE.md decision 5).
       if (item.type === 'heat-exchanger' && !item.sides) {
-        issues.push(issue(WARNING, 'W_SIDES_NOT_DEFINED', [id]));
+        issues.push(issue(ERROR, 'E_SIDES_NOT_DEFINED', [id]));
       }
     }
   }
@@ -219,9 +227,13 @@ function checkTerminals(graph, walk, issues) {
   }
 }
 
-function collectEnergySources(project, graph, walk, points, issues) {
-  const allSources = itemsOf(project, 'energySources');
-  const feeding = (id) => allSources.filter((s) => s.feeds.includes(id));
+// id -> energy sources feeding it; empty list when none.
+function energyFeeds(project) {
+  const sources = itemsOf(project, 'energySources');
+  return (id) => sources.filter((s) => s.feeds.includes(id));
+}
+
+function collectEnergySources(graph, walk, points, feeding, issues) {
   const collected = new Map();
   const add = (source) => {
     if (collected.has(source.id)) return;
@@ -233,7 +245,7 @@ function collectEnergySources(project, graph, walk, points, issues) {
     const { kind, item } = graph.node(id);
     if (kind !== 'equipment') continue;
     const sources = feeding(id);
-    if (sources.length === 0 && ROTATING_EQUIPMENT.has(item.type)) {
+    if (sources.length === 0 && ENERGY_REQUIRED_EQUIPMENT.has(item.type)) {
       issues.push(issue(ERROR, 'E_NO_ENERGY_SOURCE', [id], { type: item.type }));
     }
     sources.forEach(add);
@@ -253,15 +265,30 @@ function collectEnergySources(project, graph, walk, points, issues) {
     sources.forEach(add);
   }
 
-  return sorted(collected.keys());
+  // A fail-open valve only joins the sections around it when its actuator energy is
+  // registered and isolated in the LOTO, so that it actually opens (CLAUDE.md decision 7).
+  const failOpenValves = [];
+  for (const id of sorted(walk.inside)) {
+    const { kind, item } = graph.node(id);
+    if (kind !== 'valve' || !isFailOpenActuated(item)) continue;
+    const sources = feeding(id);
+    if (sources.length === 0) {
+      issues.push(issue(INFO, 'I_FAIL_OPEN_NOT_CREDITED', [id]));
+      continue;
+    }
+    failOpenValves.push({ ref: id, energySources: sorted(sources.map((s) => s.id)) });
+    sources.forEach(add);
+  }
+
+  return { energySources: sorted(collected.keys()), failOpenValves };
 }
 
 // Sections: connected parts of the envelope once the splitters are taken out (CLAUDE.md
 // decision 7). Members are line ids, node ids, and "<equipment>#<side>" for equipment sides.
-function buildSections(project, graph, walk, targetId, issues) {
+function buildSections(project, graph, walk, targetId, feeding, issues) {
   const isSplitter = (id) => {
     const { kind, item } = graph.node(id);
-    return kind === 'valve' && splitsSections(item);
+    return kind === 'valve' && splitsSections(item, feeding(id).length > 0);
   };
   const memberOf = (nodeId, side) => (graph.node(nodeId).item.sides ? `${nodeId}#${side}` : nodeId);
 
@@ -282,7 +309,7 @@ function buildSections(project, graph, walk, targetId, issues) {
 
   const sections = sets
     .groups()
-    .map((members) => ({ members: sorted(members), drains: [], vents: [] }))
+    .map((members) => ({ members: sorted(members), drains: [], vents: [], openEnds: [] }))
     .sort((a, b) => compareStrings(a.members[0], b.members[0]));
   const sectionIndex = new Map();
   sections.forEach((section, i) => section.members.forEach((m) => sectionIndex.set(m, i)));
@@ -299,9 +326,13 @@ function buildSections(project, graph, walk, targetId, issues) {
       }
     }
   }
+  for (const { terminal, line } of walk.terminalHits) {
+    if (graph.node(terminal).item.kind === 'atmosphere') sections[sectionIndex.get(line)].openEnds.push(terminal);
+  }
   for (const section of sections) {
     section.drains.sort(compareStrings);
     section.vents.sort(compareStrings);
+    section.openEnds = sorted(new Set(section.openEnds));
   }
   const instruments = sorted(
     itemsOf(project, 'instruments').filter((a) => sectionOfAttachment(a) !== undefined).map((a) => a.id),
@@ -330,7 +361,7 @@ function buildSections(project, graph, walk, targetId, issues) {
   sections.forEach((section, i) => {
     for (const rule of SECTION_RULES) {
       const overrides = accepted[rule.override].get(i);
-      if (section[rule.attachments].length > 0) {
+      if (rule.satisfiedBy.some((key) => section[key].length > 0)) {
         if (overrides) issues.push(issue(INFO, 'I_OVERRIDE_NOT_NEEDED', section.members, { override: rule.override }));
       } else if (overrides) {
         issues.push(issue(WARNING, rule.overridden, section.members, { overrides }));

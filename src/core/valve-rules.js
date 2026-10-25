@@ -30,14 +30,18 @@ export function isOverrideAllowed(valve) {
   return ruleFor(valve.type).overrideToIsolating;
 }
 
+// A non-isolating actuated valve that opens when its actuator energy is isolated.
+export function isFailOpenActuated(valve) {
+  return (valve.type === 'control' || valve.type === 'on-off') && !canIsolate(valve) && valve.failPosition === 'FO';
+}
+
 // Whether a valve inside the isolation envelope divides it into sections that each need their
 // own drain and vent (CLAUDE.md decision 7). An isolating valve inside the envelope is closed
-// during the LOTO. Of the non-isolating valves only a fail-open control or on-off valve does
-// not split: FC, FL, none or an unknown fail position all split.
-export function splitsSections(valve) {
-  if (canIsolate(valve)) return true;
-  if (valve.type === 'control' || valve.type === 'on-off') return valve.failPosition !== 'FO';
-  return true;
+// during the LOTO. Of the non-isolating valves only a fail-open control or on-off valve with
+// registered actuator energy does not split: isolating that energy opens it. FC, FL, none, an
+// unknown fail position, or FO without registered actuator energy all split.
+export function splitsSections(valve, hasActuatorEnergy = false) {
+  return !(isFailOpenActuated(valve) && hasActuatorEnergy);
 }
 
 export function canIsolate(valve) {

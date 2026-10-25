@@ -139,7 +139,8 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    overrulen per doelapparaat en per sectie met beschreven **alternatieve methode, naam en
    datum** (`equipment.lotoOverrides.noDrain[]` / `noVent[]`); een overrule blijft als warning
    met de beschreven methode zichtbaar in de LOTO.
-4. **Roterende apparatuur** (pump, compressor, fan, agitator) zonder energiebron → error;
+4. **Roterende apparatuur** (pump, compressor, fan, agitator) en **elektrische verwarmer**
+   (electric-heater) zonder energiebron → error;
    energiebron zonder isolatievoorziening → error. **Open eind naar atmosfeer** zonder
    isolatie → warning; naar off-page / battery-limit → error (met volledig pad).
 5. **Zijden van een apparaat** (herzien, akkoord gebruiker 2026-10-25; was: één knooppunt).
@@ -148,11 +149,13 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      (`fromSide` / `toSide`), aftap/vent/instrument op het apparaat ook (`side`), en een
      aftap/vent-overrule op het apparaat ook (`side`). Ontbreekt of onbekend → structuurfout.
    - Voor de **isolatie** blijven alle zijden van één apparaat verbonden (conservatief: een
-     lekke pijp of plaat verbindt de zijden; de grens groeit over alle zijden mee).
+     lekke pijp of plaat verbindt de zijden; de grens groeit over alle zijden mee). (Akkoord.)
    - Voor **secties** (beslissing 7) is elke zijde een eigen sectie: een aftap/vent op de ene
      zijde telt niet voor de andere.
-   - Warmtewisselaar zonder gedefinieerde zijden binnen de grens → warning (aftap/vent per zijde
-     niet controleerbaar).
+   - **Warmtewisselaar (`heat-exchanger`) zonder gedefinieerde zijden binnen de grens → error**
+     (`E_SIDES_NOT_DEFINED`): anders ontstaat hetzelfde gat als bij de koelwaterzijde. Een
+     expliciet eenzijdig apparaat krijgt een eigen type, bv. `electric-heater`; dat heeft geen
+     zijden nodig.
 6. Zie uitgangspunt: elke structuurfout blokkeert elke LOTO.
 7. **Splitsers delen de grens op in secties** (akkoord gebruiker, 2026-10-25).
    - Secties = de samenhangende delen van de grens (leidingen, knooppunten en apparaatzijden
@@ -160,8 +163,14 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    - **Splitsers:** terugslagklep; veiligheidsklep (PSV); isolerende klep of blind die aan beide
      kanten binnen de grens ligt (bv. warm-up-bypass, gesloten tijdens de LOTO); handklep met
      override "niet isolerend"; kleptype unknown; regelklep en on/off-klep zonder override bij
-     fail-positie FC, FL, `none` of onbekend. **Alleen FO splitst niet** (bij FL is de stand na
-     wegvallen van de lucht onbekend). Apparaatzijden zijn aparte secties (beslissing 5).
+     fail-positie FC, FL, `none` (behandeld als onbekend) of onbekend. **Alleen FO splitst niet**
+     (bij FL is de stand na wegvallen van de lucht onbekend), en **alleen als de actuatorenergie
+     geregistreerd is** (`EnergySource` die de klep voedt): zolang de lucht erop staat kan de
+     regelaar hem dichtsturen. FO zonder geregistreerde actuatorenergie splitst wel (info
+     `I_FAIL_OPEN_NOT_CREDITED`). Een meegetelde FO-klep levert in de LOTO twee stappen:
+     "actuatorlucht isoleren, klep gaat open" en daarna "klepstand ter plaatse controleren
+     (spindel/standaanwijzer)" — een FO-klep kan vastzitten. Apparaatzijden zijn aparte secties
+     (beslissing 5).
    - **Elke sectie heeft een eigen aftap én een eigen vent nodig**; ontbreekt er een → error
      per sectie (beslissing 3). Aftappen of venten **via een splitser telt niet** (bij een
      terugslagklep: restdruk door de openingsdruk, geen stroming tegen de richting in).
@@ -178,6 +187,17 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    dat zelf geïsoleerd moet worden. Ontbreekt die isolatie → error `E_PSV_OUTLET_NOT_ISOLATED`
    (met pad). De uitlaatleiding tussen PSV en uitlaatafsluiter is een eigen sectie (de PSV
    splitst) en heeft dus een eigen aftap en vent nodig.
+9. **Open eind naar atmosfeer** (terminal `atmosphere`) telt voor zijn sectie **als vent, niet als
+   aftap** (hoogteligging onbekend). De aftap blijft vereist, tenzij overrule. De warning
+   `W_OPEN_TO_ATMOSPHERE` blijft staan (akkoord gebruiker, 2026-10-25).
+
+**Eisen voor de LOTO-weergave (stap 4)**
+- Meldingen die uit één oorzaak volgen, groeperen onder de hoofdmelding. Bv. bij
+  `E_PSV_OUTLET_NOT_ISOLATED` de aftap/vent-fouten van de uitlaatsectie eronder tonen.
+- Per meegetelde FO-klep (`failOpenValves`): stap "actuatorlucht isoleren, klep gaat open",
+  direct gevolgd door "klepstand ter plaatse controleren (spindel/standaanwijzer)".
+- Extra apparatuur binnen de grens in een aparte, duidelijk zichtbare sectie, met pad
+  (beslissing 2).
 
 **Verbindingsregels (aantal leidingen per element)**
 | element | verwacht | afwijking |
@@ -202,7 +222,7 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
 
 Na elke stap: tests draaien, commit, stoppen voor controle door de gebruiker.
 
-Faalvarianten van de voorbeeldunit (M1…M37) met verwachte uitkomst staan centraal in
+Faalvarianten van de voorbeeldunit (M1…M39) met verwachte uitkomst staan centraal in
 `test/helpers/variants.js`; nieuwe veiligheidsregels krijgen daar altijd een variant.
 
 ## Tweetaligheid (NL/EN)

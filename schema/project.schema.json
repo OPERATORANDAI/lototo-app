@@ -89,8 +89,9 @@
         "id": { "$ref": "#/$defs/id" },
         "tag": { "$ref": "#/$defs/tag" },
         "type": {
-          "enum": ["vessel", "tank", "column", "reactor", "heat-exchanger", "filter",
-                   "pump", "compressor", "fan", "agitator", "other"]
+          "enum": ["vessel", "tank", "column", "reactor", "heat-exchanger", "electric-heater", "filter",
+                   "pump", "compressor", "fan", "agitator", "other"],
+          "description": "heat-exchanger requires sides for LOTO generation; electric-heater is explicitly single-sided"
         },
         "description": { "type": "string" },
         "drawing": { "$ref": "#/$defs/id" },

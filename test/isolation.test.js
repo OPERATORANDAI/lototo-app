@@ -56,16 +56,16 @@ for (const [target, expected] of Object.entries(BASE_EXPECTATIONS)) {
 test('base LOTO P-101: sections with their own drain and vent', () => {
   const { sections } = run(loadExample(), 'P-101');
   assert.deepEqual(sections, [
-    { members: ['L-103', 'L-104', 'P-101'], drains: ['DR-101'], vents: ['VT-103'] },
-    { members: ['L-105'], drains: ['DR-103'], vents: ['VT-101'] },
+    { members: ['L-103', 'L-104', 'P-101'], drains: ['DR-101'], vents: ['VT-103'], openEnds: [] },
+    { members: ['L-105'], drains: ['DR-103'], vents: ['VT-101'], openEnds: [] },
   ]);
 });
 
 test('base LOTO E-101: each side is its own section', () => {
   const { sections } = run(loadExample(), 'E-101');
   assert.deepEqual(sections, [
-    { members: ['E-101#cooling-water', 'L-110', 'L-111'], drains: ['DR-104'], vents: ['VT-104'] },
-    { members: ['E-101#process', 'L-106', 'L-107'], drains: ['DR-102'], vents: ['VT-102'] },
+    { members: ['E-101#cooling-water', 'L-110', 'L-111'], drains: ['DR-104'], vents: ['VT-104'], openEnds: [] },
+    { members: ['E-101#process', 'L-106', 'L-107'], drains: ['DR-102'], vents: ['VT-102'], openEnds: [] },
   ]);
 });
 
@@ -119,6 +119,7 @@ for (const variant of VARIANTS) {
     assertContains(ofSeverity(result, 'warning'), expected.warnings, 'warnings');
     assertContains(ofSeverity(result, 'info'), expected.infos, 'infos');
     if (expected.energySources) assert.deepEqual(result.energySources, expected.energySources);
+    if (expected.failOpenValves) assert.deepEqual(result.failOpenValves, expected.failOpenValves);
     if (expected.sections) assert.deepEqual(result.sections.map((s) => s.members), expected.sections);
   });
 }

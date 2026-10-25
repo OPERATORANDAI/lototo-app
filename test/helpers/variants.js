@@ -40,11 +40,16 @@ const E101_PROCESS_SECTION = ['E-101#process', 'L-106', 'L-107'];
 const E101_CW_SECTION = ['E-101#cooling-water', 'L-110', 'L-111'];
 const V101_SECTION = ['L-101', 'L-102', 'V-101'];
 
-// PSV-101 on V-101 without inlet block valve, discharging to the flare header.
-function addReliefValve(p, { outletValve, outletDrainVent }) {
+// PSV-101 on V-101 without inlet block valve, discharging to the flare header or atmosphere.
+function addReliefValve(p, { outletValve, outletDrainVent, toAtmosphere }) {
   p.valves.push(valve('PSV-101', 'safety', { description: 'V-101 relief valve' }));
-  p.terminals.push(terminal('FL-01', 'off-page', 'Flare header'));
   p.lines.push(line('L-121', 'V-101', 'PSV-101'));
+  if (toAtmosphere) {
+    p.terminals.push(terminal('ATM-01', 'atmosphere', 'Tail pipe to safe location'));
+    p.lines.push(line('L-122', 'PSV-101', 'ATM-01'));
+    return;
+  }
+  p.terminals.push(terminal('FL-01', 'off-page', 'Flare header'));
   if (!outletValve) {
     p.lines.push(line('L-122', 'PSV-101', 'FL-01'));
     return;
@@ -58,13 +63,36 @@ function addReliefValve(p, { outletValve, outletDrainVent }) {
 }
 
 // HV-102 as actuated valve with a given fail position (undefined = not stated), VT-101 removed.
-function actuatedHv102WithoutDischargeVent(p, type, failPosition) {
+// Actuator air is registered unless withoutActuatorEnergy.
+function actuatedHv102WithoutDischargeVent(p, type, failPosition, { withoutActuatorEnergy = false } = {}) {
   const hv102 = find(p, 'valves', 'HV-102');
   hv102.type = type;
   delete hv102.body;
   if (failPosition === undefined) delete hv102.failPosition;
   else hv102.failPosition = failPosition;
   remove(p, 'vents', 'VT-101');
+  if (!withoutActuatorEnergy) p.energySources.push(structuredClone(actuatorAir));
+}
+
+// Single-sided electric heater H-201 with its own isolation, drain, vent and power supply.
+function addElectricHeater(p, { withEnergySource }) {
+  p.equipment.push({ id: 'H-201', tag: 'H-201', type: 'electric-heater', description: 'Trace heater skid', drawing: DWG });
+  p.valves.push(valve('HV-201', 'manual', { body: 'ball' }), valve('HV-202', 'manual', { body: 'ball' }));
+  p.terminals.push(terminal('OPC-21', 'off-page', 'Supply'), terminal('OPC-22', 'off-page', 'Return'));
+  p.lines.push(
+    line('L-201', 'OPC-21', 'HV-201'),
+    line('L-202', 'HV-201', 'H-201'),
+    line('L-203', 'H-201', 'HV-202'),
+    line('L-204', 'HV-202', 'OPC-22'),
+  );
+  p.drains.push(point('DR-201', 'H-201', 'open-drain'));
+  p.vents.push(point('VT-201', 'H-201', 'atmosphere'));
+  if (withEnergySource) {
+    p.energySources.push({
+      id: 'ES-201', tag: 'H-201-PWR', kind: 'electrical', feeds: ['H-201'], rating: '400 V',
+      isolationDevice: { type: 'isolator-switch', tag: 'IS-201', location: 'Local isolator at skid' },
+    });
+  }
 }
 
 // E-101 without sides: every side reference removed as well.
@@ -579,13 +607,26 @@ export const VARIANTS = [
     expect: { isolation: DISCHARGE_VENT_ERROR },
   },
   {
-    id: 'M31b', description: 'HV-102 on-off FO, VT-101 removed: FO does not split, VT-102 counts', target: 'P-101',
+    id: 'M31b', description: 'HV-102 on-off FO with registered actuator air, VT-101 removed: does not split, VT-102 counts', target: 'P-101',
     apply(p) { actuatedHv102WithoutDischargeVent(p, 'on-off', 'FO'); },
     expect: {
       isolation: {
         ok: true, points: ['HV-101', 'HV-103', 'HV-104', 'HV-105'], errors: [],
         warnings: [{ code: 'W_OTHER_EQUIPMENT_IN_ENVELOPE', refs: ['E-101'] }],
         sections: [E101_CW_SECTION, ['E-101#process', 'HV-102', 'L-105', 'L-106', 'L-107'], PUMP_SECTION],
+        energySources: ['ES-101', 'ES-IA-102'],
+        failOpenValves: [{ ref: 'HV-102', energySources: ['ES-IA-102'] }],
+      },
+    },
+  },
+  {
+    id: 'M31f', description: 'HV-102 on-off FO without registered actuator energy, VT-101 removed: splits', target: 'P-101',
+    apply(p) { actuatedHv102WithoutDischargeVent(p, 'on-off', 'FO', { withoutActuatorEnergy: true }); },
+    expect: {
+      isolation: {
+        ...DISCHARGE_VENT_ERROR,
+        infos: [{ code: 'I_FAIL_OPEN_NOT_CREDITED', refs: ['HV-102'] }],
+        failOpenValves: [],
       },
     },
   },
@@ -657,13 +698,27 @@ export const VARIANTS = [
     expect: { refused: ['E_SIDE_NOT_APPLICABLE'] },
   },
   {
-    id: 'M36', description: 'heat exchanger E-101 without defined sides', target: 'E-101',
+    id: 'M36', description: 'heat exchanger E-101 without defined sides is an error', target: 'E-101',
     apply: removeE101Sides,
     expect: {
       isolation: {
-        ok: true, points: ['HV-102', 'HV-103', 'HV-104', 'HV-105'], errors: [],
-        warnings: [{ code: 'W_SIDES_NOT_DEFINED', refs: ['E-101'] }],
+        ok: false, points: ['HV-102', 'HV-103', 'HV-104', 'HV-105'], warnings: [],
+        errors: [{ code: 'E_SIDES_NOT_DEFINED', refs: ['E-101'] }],
         sections: [['E-101', 'L-106', 'L-107', 'L-110', 'L-111']],
+      },
+    },
+  },
+  {
+    id: 'M36b', description: 'E-101 without sides also fails a LOTO whose envelope grows into it', target: 'P-101',
+    apply(p) {
+      removeE101Sides(p);
+      find(p, 'valves', 'HV-102').type = 'check';
+    },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-101', 'HV-103', 'HV-104', 'HV-105'],
+        errors: [{ code: 'E_SIDES_NOT_DEFINED', refs: ['E-101'] }],
+        warnings: [{ code: 'W_OTHER_EQUIPMENT_IN_ENVELOPE', refs: ['E-101'] }],
       },
     },
   },
@@ -673,6 +728,66 @@ export const VARIANTS = [
       find(p, 'equipment', 'E-101').lotoOverrides = { noVent: [override('E-101', 'Vent via flange')] };
     },
     expect: { refused: ['E_SIDE_REQUIRED'] },
+  },
+  {
+    id: 'M38', description: 'pump casing vent VT-103 replaced by an open end to atmosphere: counts as vent', target: 'P-101',
+    apply(p) {
+      remove(p, 'vents', 'VT-103');
+      p.terminals.push(terminal('ATM-02', 'atmosphere', 'Casing vent pipe, open end'));
+      p.lines.push(line('L-199', 'P-101', 'ATM-02'));
+    },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-102'], errors: [],
+        warnings: [{ code: 'W_OPEN_TO_ATMOSPHERE', refs: ['ATM-02'], path: ['P-101', 'ATM-02'] }],
+        sections: [['L-103', 'L-104', 'L-199', 'P-101'], DISCHARGE_SECTION],
+      },
+    },
+  },
+  {
+    id: 'M38b', description: 'PSV-101 tail pipe to atmosphere: open end is the vent, a drain is still required', target: 'V-101',
+    apply(p) { addReliefValve(p, { toAtmosphere: true }); },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-100', 'HV-101'],
+        errors: [{ code: 'E_NO_DRAIN', refs: ['L-122'] }],
+        warnings: [{ code: 'W_OPEN_TO_ATMOSPHERE', refs: ['ATM-01'], path: ['V-101', 'PSV-101', 'ATM-01'] }],
+      },
+    },
+  },
+  {
+    id: 'M38c', description: 'as M38b with a drain override for the tail pipe', target: 'V-101',
+    apply(p) {
+      addReliefValve(p, { toAtmosphere: true });
+      find(p, 'equipment', 'V-101').lotoOverrides = { noDrain: [override('L-122', 'Tail pipe self-draining, weep hole at low point')] };
+    },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-100', 'HV-101'], errors: [],
+        warnings: [{ code: 'W_NO_DRAIN_OVERRIDDEN', refs: ['L-122'] }],
+      },
+    },
+  },
+  {
+    id: 'M39', description: 'electric heater is explicitly single-sided: no sides needed', target: 'H-201',
+    apply(p) { addElectricHeater(p, { withEnergySource: true }); },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-201', 'HV-202'], errors: [], warnings: [],
+        energySources: ['ES-201'],
+        sections: [['H-201', 'L-202', 'L-203']],
+      },
+    },
+  },
+  {
+    id: 'M39b', description: 'electric heater without energy source', target: 'H-201',
+    apply(p) { addElectricHeater(p, { withEnergySource: false }); },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-201', 'HV-202'], warnings: [],
+        errors: [{ code: 'E_NO_ENERGY_SOURCE', refs: ['H-201'] }],
+      },
+    },
   },
 ];
 

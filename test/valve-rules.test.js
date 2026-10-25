@@ -36,19 +36,23 @@ test('canIsolate throws on a forbidden override instead of guessing', () => {
   }
 });
 
-test('section splitting (CLAUDE.md decision 7): only fail-open control and on-off valves do not split', () => {
+test('section splitting (CLAUDE.md decision 7): only fail-open control and on-off valves with actuator energy do not split', () => {
   for (const type of ['control', 'on-off']) {
     for (const failPosition of ['FC', 'FL', 'none', undefined]) {
-      assert.equal(splitsSections({ id: 'X-1', type, failPosition }), true, `${type} ${failPosition}`);
+      for (const energy of [true, false]) {
+        assert.equal(splitsSections({ id: 'X-1', type, failPosition }, energy), true, `${type} ${failPosition} ${energy}`);
+      }
     }
-    assert.equal(splitsSections({ id: 'X-1', type, failPosition: 'FO' }), false, `${type} FO`);
+    assert.equal(splitsSections({ id: 'X-1', type, failPosition: 'FO' }, true), false, `${type} FO with actuator energy`);
+    assert.equal(splitsSections({ id: 'X-1', type, failPosition: 'FO' }, false), true, `${type} FO without actuator energy`);
+    assert.equal(splitsSections({ id: 'X-1', type, failPosition: 'FO' }), true, `${type} FO, energy not stated`);
   }
   for (const type of ['manual', 'check', 'safety', 'unknown']) {
-    assert.equal(splitsSections(valve(type)), true, type);
-    assert.equal(splitsSections({ ...valve(type), failPosition: 'FO' }), true, `${type} FO`);
+    assert.equal(splitsSections(valve(type), true), true, type);
+    assert.equal(splitsSections({ ...valve(type), failPosition: 'FO' }, true), true, `${type} FO`);
   }
-  assert.equal(splitsSections(valve('manual', toNotIsolating)), true, 'manual overridden to not isolating');
-  assert.equal(splitsSections(valve('on-off', toIsolating)), true, 'on-off overridden to isolating');
+  assert.equal(splitsSections(valve('manual', toNotIsolating), true), true, 'manual overridden to not isolating');
+  assert.equal(splitsSections({ ...valve('on-off', toIsolating), failPosition: 'FO' }, true), true, 'on-off overridden to isolating');
 });
 
 test('a type outside the table throws', () => {
