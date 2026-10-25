@@ -30,6 +30,16 @@ export function isOverrideAllowed(valve) {
   return ruleFor(valve.type).overrideToIsolating;
 }
 
+// Whether a valve inside the isolation envelope divides it into sections that each need their
+// own drain and vent (CLAUDE.md decision 7). An isolating valve inside the envelope is closed
+// during the LOTO. Of the non-isolating valves only a fail-open control or on-off valve does
+// not split: FC, FL, none or an unknown fail position all split.
+export function splitsSections(valve) {
+  if (canIsolate(valve)) return true;
+  if (valve.type === 'control' || valve.type === 'on-off') return valve.failPosition !== 'FO';
+  return true;
+}
+
 export function canIsolate(valve) {
   const rule = ruleFor(valve.type);
   const override = valve.isolationOverride;

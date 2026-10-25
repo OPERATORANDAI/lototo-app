@@ -1,0 +1,401 @@
+// Deterministic isolation algorithm: starting from a target equipment, find every flow path
+// out of it and the isolation points that close those paths. See CLAUDE.md
+// "Isolatie-algoritme (MVP)" and "Vastgelegde beslissingen veiligheidslogica".
+// AI never takes part in this logic.
+//
+// Never fails silently: every path or element that cannot be resolved becomes an explicit
+// issue, and a project that fails validation produces no isolation list at all.
+import { buildGraph } from './graph.js';
+import { ERROR, INFO, WARNING, hasErrors, issue, sortIssues } from './issues.js';
+import { ATTACHMENT_COLLECTIONS, NODE_COLLECTIONS, itemsOf } from './model.js';
+import { compareStrings } from './order.js';
+import { validateProject } from './validate.js';
+import { canIsolate, splitsSections } from './valve-rules.js';
+
+const ROTATING_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator']);
+const HEADER_DESTINATIONS = new Set(['closed-drain', 'flare']);
+const DRAWING_FIELDS = ['id', 'number', 'title', 'revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn'];
+
+// Each section needs a drain and a vent (CLAUDE.md decisions 3 and 7).
+const SECTION_RULES = [
+  { override: 'noDrain', attachments: 'drains', missing: 'E_NO_DRAIN', overridden: 'W_NO_DRAIN_OVERRIDDEN' },
+  { override: 'noVent', attachments: 'vents', missing: 'E_NO_VENT', overridden: 'W_NO_VENT_OVERRIDDEN' },
+];
+
+const sorted = (values) => [...values].sort(compareStrings);
+const isBlank = (value) => typeof value !== 'string' || value.trim() === '';
+
+export function generateIsolation(project, targetId, schema) {
+  const validation = validateProject(project, schema);
+  if (hasErrors(validation)) return refuse(targetId, validation);
+
+  const graph = buildGraph(project);
+  if (!graph.hasNode(targetId)) {
+    return refuse(targetId, [...validation, issue(ERROR, 'E_TARGET_NOT_FOUND', [targetId])]);
+  }
+  if (graph.node(targetId).kind !== 'equipment') {
+    return refuse(targetId, [...validation, issue(ERROR, 'E_TARGET_NOT_EQUIPMENT', [targetId])]);
+  }
+
+  const issues = [...validation];
+  const walk = traverse(graph, targetId);
+  checkConnections(graph, walk, targetId, issues);
+  const { points, internal } = classifyIsolators(graph, walk, issues);
+  const additionalEquipment = checkInsideNodes(graph, walk, targetId, issues);
+  checkTerminals(graph, walk, issues);
+  const energySources = collectEnergySources(project, graph, walk, points, issues);
+  const { sections, instruments } = buildSections(project, graph, walk, targetId, issues);
+
+  const drains = sorted(sections.flatMap((s) => s.drains));
+  const vents = sorted(sections.flatMap((s) => s.vents));
+  const allIssues = sortIssues(issues);
+  return {
+    ok: !hasErrors(allIssues),
+    refused: false,
+    status: 'CONCEPT',
+    target: targetId,
+    isolationPoints: points,
+    internalIsolators: internal,
+    envelope: { nodes: sorted(walk.inside), lines: sorted(walk.envelopeLines) },
+    sections,
+    additionalEquipment,
+    drains,
+    vents,
+    instruments,
+    energySources,
+    drawings: touchedDrawings(project, walk, points, [...drains, ...vents, ...instruments]),
+    issues: allIssues,
+  };
+}
+
+// A refusal never carries an isolation list, so nobody can act on half a result.
+function refuse(targetId, issues) {
+  return { ok: false, refused: true, status: 'CONCEPT', target: targetId, issues: sortIssues(issues) };
+}
+
+function roleOf(node) {
+  switch (node.kind) {
+    case 'equipment':
+    case 'junction':
+    case 'terminal':
+      return node.kind;
+    case 'blind':
+      return 'isolator';
+    case 'valve':
+      return canIsolate(node.item) ? 'isolator' : 'pass-through';
+    default:
+      throw new Error(`Unknown node kind: ${node.kind}`);
+  }
+}
+
+// Breadth-first search over the undirected graph. A path stops at the first isolator; equipment
+// sides are ignored here, so the envelope grows over every side (CLAUDE.md decision 5).
+// Each line is traversed once and each node enqueued once, so this always terminates.
+function traverse(graph, targetId) {
+  const inside = new Set([targetId]);
+  const parent = new Map([[targetId, null]]);
+  const envelopeLines = new Set();
+  const isolatorHits = new Map(); // isolator id -> ids of lines reaching it from inside
+  const terminalHits = []; // { terminal, from }
+  const queue = [targetId];
+
+  for (let head = 0; head < queue.length; head++) {
+    const current = queue[head];
+    for (const { line, neighbour } of graph.edges(current)) {
+      if (envelopeLines.has(line)) continue;
+      envelopeLines.add(line);
+      if (inside.has(neighbour)) continue;
+
+      const role = roleOf(graph.node(neighbour));
+      if (role === 'isolator') {
+        if (!isolatorHits.has(neighbour)) isolatorHits.set(neighbour, new Set());
+        isolatorHits.get(neighbour).add(line);
+      } else if (role === 'terminal') {
+        terminalHits.push({ terminal: neighbour, from: current });
+      } else {
+        inside.add(neighbour);
+        parent.set(neighbour, current);
+        queue.push(neighbour);
+      }
+    }
+  }
+  return { inside, parent, envelopeLines, isolatorHits, terminalHits };
+}
+
+function pathTo(walk, id) {
+  const path = [];
+  for (let node = id; node !== null; node = walk.parent.get(node)) path.push(node);
+  return path.reverse();
+}
+
+// Connection counts per element, see CLAUDE.md "Verbindingsregels".
+function checkConnections(graph, walk, targetId, issues) {
+  const expect = (id, min, max) => {
+    const degree = graph.degree(id);
+    if (degree < min) issues.push(issue(ERROR, 'E_MISSING_CONNECTION', [id], { degree, expected: min }));
+    if (degree > max) issues.push(issue(ERROR, 'E_TOO_MANY_CONNECTIONS', [id], { degree, expected: max }));
+  };
+
+  for (const id of walk.inside) {
+    const { kind } = graph.node(id);
+    if (kind === 'valve') expect(id, 2, 2);
+    else if (kind === 'junction') expect(id, 2, Infinity);
+  }
+  if (graph.degree(targetId) === 0) issues.push(issue(WARNING, 'W_NO_PROCESS_CONNECTIONS', [targetId]));
+
+  for (const id of walk.isolatorHits.keys()) {
+    const { kind, item } = graph.node(id);
+    if (kind === 'blind') {
+      if (item.type === 'blind-flange') expect(id, 1, 1);
+      else expect(id, 2, 2);
+    } else {
+      expect(id, 1, 2);
+      if (graph.degree(id) === 1) issues.push(issue(WARNING, 'W_ISOLATOR_OPEN_END', [id]));
+    }
+  }
+
+  for (const id of new Set(walk.terminalHits.map((hit) => hit.terminal))) expect(id, 1, 1);
+}
+
+// An isolator reached from inside on every one of its connections lies inside the envelope:
+// closing it isolates nothing from outside, so it is not an isolation point.
+function classifyIsolators(graph, walk, issues) {
+  const points = [];
+  const internal = [];
+  for (const id of sorted(walk.isolatorHits.keys())) {
+    const via = sorted(walk.isolatorHits.get(id));
+    const degree = graph.degree(id);
+    if (degree >= 2 && via.length === degree) {
+      internal.push(id);
+      issues.push(issue(INFO, 'I_ISOLATOR_INSIDE_ENVELOPE', [id]));
+      continue;
+    }
+    const { kind } = graph.node(id);
+    points.push({ ref: id, kind, action: kind === 'blind' ? 'blind' : 'close-lock-tag', via });
+  }
+  if (points.length > 0) issues.push(issue(INFO, 'I_SINGLE_BLOCK_ONLY', points.map((p) => p.ref)));
+  return { points, internal };
+}
+
+function checkInsideNodes(graph, walk, targetId, issues) {
+  const additionalEquipment = [];
+  for (const id of sorted(walk.inside)) {
+    const { kind, item } = graph.node(id);
+    if (kind === 'valve') {
+      if (item.type === 'unknown') {
+        issues.push(issue(ERROR, 'E_UNKNOWN_VALVE_TYPE', [id], { sourceType: item.sourceType ?? null }));
+      } else {
+        issues.push(issue(INFO, 'I_NOT_AN_ISOLATION_POINT', [id], { type: item.type }));
+      }
+    } else if (kind === 'equipment') {
+      if (id !== targetId) {
+        const path = pathTo(walk, id);
+        additionalEquipment.push({ ref: id, path });
+        issues.push(issue(WARNING, 'W_OTHER_EQUIPMENT_IN_ENVELOPE', [id], { path }));
+      }
+      if (item.type === 'heat-exchanger' && !item.sides) {
+        issues.push(issue(WARNING, 'W_SIDES_NOT_DEFINED', [id]));
+      }
+    }
+  }
+  return additionalEquipment;
+}
+
+// Reaching a terminal means a path leaves the envelope without an isolation point.
+function checkTerminals(graph, walk, issues) {
+  for (const { terminal, from } of walk.terminalHits) {
+    const path = [...pathTo(walk, from), terminal];
+    const reliefValves = path.filter((id) => {
+      const { kind, item } = graph.node(id);
+      return kind === 'valve' && item.type === 'safety';
+    });
+    if (graph.node(terminal).item.kind === 'atmosphere') {
+      issues.push(issue(WARNING, 'W_OPEN_TO_ATMOSPHERE', [terminal], { path }));
+    } else if (reliefValves.length > 0) {
+      issues.push(issue(ERROR, 'E_PSV_OUTLET_NOT_ISOLATED', reliefValves, { terminal, path }));
+    } else {
+      issues.push(issue(ERROR, 'E_UNISOLATED_PATH', [terminal], { path }));
+    }
+  }
+}
+
+function collectEnergySources(project, graph, walk, points, issues) {
+  const allSources = itemsOf(project, 'energySources');
+  const feeding = (id) => allSources.filter((s) => s.feeds.includes(id));
+  const collected = new Map();
+  const add = (source) => {
+    if (collected.has(source.id)) return;
+    collected.set(source.id, source);
+    if (!source.isolationDevice) issues.push(issue(ERROR, 'E_ENERGY_NOT_ISOLATABLE', [source.id]));
+  };
+
+  for (const id of sorted(walk.inside)) {
+    const { kind, item } = graph.node(id);
+    if (kind !== 'equipment') continue;
+    const sources = feeding(id);
+    if (sources.length === 0 && ROTATING_EQUIPMENT.has(item.type)) {
+      issues.push(issue(ERROR, 'E_NO_ENERGY_SOURCE', [id], { type: item.type }));
+    }
+    sources.forEach(add);
+  }
+
+  // Actuated valve accepted as isolation point (CLAUDE.md decision 1): its actuator energy
+  // must be isolatable and the valve mechanically secured.
+  for (const point of points) {
+    const { kind, item } = graph.node(point.ref);
+    if (kind !== 'valve' || item.isolationOverride?.canIsolate !== true) continue;
+    issues.push(issue(WARNING, 'W_ACTUATED_ISOLATION', [point.ref]));
+    if (isBlank(item.isolationOverride.mechanicalLock)) {
+      issues.push(issue(ERROR, 'E_OVERRIDE_INCOMPLETE', [point.ref], { field: 'mechanicalLock' }));
+    }
+    const sources = feeding(point.ref);
+    if (sources.length === 0) issues.push(issue(ERROR, 'E_ACTUATOR_ENERGY_MISSING', [point.ref]));
+    sources.forEach(add);
+  }
+
+  return sorted(collected.keys());
+}
+
+// Sections: connected parts of the envelope once the splitters are taken out (CLAUDE.md
+// decision 7). Members are line ids, node ids, and "<equipment>#<side>" for equipment sides.
+function buildSections(project, graph, walk, targetId, issues) {
+  const isSplitter = (id) => {
+    const { kind, item } = graph.node(id);
+    return kind === 'valve' && splitsSections(item);
+  };
+  const memberOf = (nodeId, side) => (graph.node(nodeId).item.sides ? `${nodeId}#${side}` : nodeId);
+
+  const sets = new DisjointSets();
+  for (const id of walk.inside) {
+    if (isSplitter(id)) continue;
+    const { item } = graph.node(id);
+    if (item.sides) item.sides.forEach((side) => sets.add(memberOf(id, side.id)));
+    else sets.add(id);
+  }
+  for (const lineId of walk.envelopeLines) {
+    sets.add(lineId);
+    const line = graph.line(lineId);
+    for (const [end, side] of [[line.from, line.fromSide], [line.to, line.toSide]]) {
+      if (walk.inside.has(end) && !isSplitter(end)) sets.union(lineId, memberOf(end, side));
+    }
+  }
+
+  const sections = sets
+    .groups()
+    .map((members) => ({ members: sorted(members), drains: [], vents: [] }))
+    .sort((a, b) => compareStrings(a.members[0], b.members[0]));
+  const sectionIndex = new Map();
+  sections.forEach((section, i) => section.members.forEach((m) => sectionIndex.set(m, i)));
+  const sectionOfAttachment = (a) =>
+    sectionIndex.get(graph.hasNode(a.attachedTo) ? memberOf(a.attachedTo, a.side) : a.attachedTo);
+
+  for (const collection of ['drains', 'vents']) {
+    for (const point of itemsOf(project, collection)) {
+      const i = sectionOfAttachment(point);
+      if (i === undefined) continue;
+      sections[i][collection].push(point.id);
+      if (HEADER_DESTINATIONS.has(point.destination)) {
+        issues.push(issue(WARNING, 'W_BACKFLOW_FROM_HEADER', [point.id], { destination: point.destination }));
+      }
+    }
+  }
+  for (const section of sections) {
+    section.drains.sort(compareStrings);
+    section.vents.sort(compareStrings);
+  }
+  const instruments = sorted(
+    itemsOf(project, 'instruments').filter((a) => sectionOfAttachment(a) !== undefined).map((a) => a.id),
+  );
+  if (instruments.length > 0) issues.push(issue(INFO, 'I_INSTRUMENTS_AFFECTED', instruments));
+
+  // Overrides of the target only; an override that does not resolve to a section of this
+  // envelope is invalid or stale and never silently ignored.
+  const accepted = Object.fromEntries(SECTION_RULES.map((r) => [r.override, new Map()]));
+  const target = graph.node(targetId).item;
+  for (const rule of SECTION_RULES) {
+    for (const o of target.lotoOverrides?.[rule.override] ?? []) {
+      const member = graph.hasNode(o.section) ? memberOf(o.section, o.side) : o.section;
+      const i = sectionIndex.get(member);
+      if (i === undefined) {
+        issues.push(issue(ERROR, 'E_OVERRIDE_SECTION_INVALID', [targetId], {
+          override: rule.override, section: o.section, side: o.side ?? null,
+        }));
+        continue;
+      }
+      if (!accepted[rule.override].has(i)) accepted[rule.override].set(i, []);
+      accepted[rule.override].get(i).push({ method: o.method, by: o.by, on: o.on });
+    }
+  }
+
+  sections.forEach((section, i) => {
+    for (const rule of SECTION_RULES) {
+      const overrides = accepted[rule.override].get(i);
+      if (section[rule.attachments].length > 0) {
+        if (overrides) issues.push(issue(INFO, 'I_OVERRIDE_NOT_NEEDED', section.members, { override: rule.override }));
+      } else if (overrides) {
+        issues.push(issue(WARNING, rule.overridden, section.members, { overrides }));
+      } else {
+        issues.push(issue(ERROR, rule.missing, section.members));
+      }
+    }
+  });
+
+  return { sections, instruments };
+}
+
+function touchedDrawings(project, walk, points, attachmentIds) {
+  const drawingOf = new Map();
+  for (const collection of [...Object.keys(NODE_COLLECTIONS), 'lines', ...Object.keys(ATTACHMENT_COLLECTIONS)]) {
+    for (const item of itemsOf(project, collection)) drawingOf.set(item.id, item.drawing);
+  }
+  const ids = [
+    ...walk.inside,
+    ...walk.envelopeLines,
+    ...points.map((p) => p.ref),
+    ...walk.terminalHits.map((hit) => hit.terminal),
+    ...attachmentIds,
+  ];
+  const drawingIds = new Set(ids.map((id) => drawingOf.get(id)));
+  return itemsOf(project, 'drawings')
+    .filter((d) => drawingIds.has(d.id))
+    .sort((a, b) => compareStrings(a.id, b.id))
+    .map((d) => Object.fromEntries(DRAWING_FIELDS.filter((f) => d[f] !== undefined).map((f) => [f, d[f]])));
+}
+
+class DisjointSets {
+  #parent = new Map();
+
+  add(x) {
+    if (!this.#parent.has(x)) this.#parent.set(x, x);
+  }
+
+  find(x) {
+    if (!this.#parent.has(x)) throw new Error(`Unknown section member: ${x}`);
+    let root = x;
+    while (this.#parent.get(root) !== root) root = this.#parent.get(root);
+    while (x !== root) {
+      const next = this.#parent.get(x);
+      this.#parent.set(x, root);
+      x = next;
+    }
+    return root;
+  }
+
+  // Both members must already exist: a missing one means an unresolved side or node,
+  // which must throw rather than silently create a new section.
+  union(a, b) {
+    const rootA = this.find(a);
+    const rootB = this.find(b);
+    if (rootA !== rootB) this.#parent.set(rootB, rootA);
+  }
+
+  groups() {
+    const groups = new Map();
+    for (const x of this.#parent.keys()) {
+      const root = this.find(x);
+      if (!groups.has(root)) groups.set(root, []);
+      groups.get(root).push(x);
+    }
+    return [...groups.values()];
+  }
+}

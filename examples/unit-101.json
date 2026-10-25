@@ -12,7 +12,13 @@
   "equipment": [
     { "id": "V-101", "tag": "V-101", "type": "vessel",         "description": "Feed drum",                   "drawing": "PID-101" },
     { "id": "P-101", "tag": "P-101", "type": "pump",           "description": "Feed pump (centrifugal)",     "drawing": "PID-101" },
-    { "id": "E-101", "tag": "E-101", "type": "heat-exchanger", "description": "Feed cooler (cooling water)", "drawing": "PID-101" }
+    {
+      "id": "E-101", "tag": "E-101", "type": "heat-exchanger", "description": "Feed cooler (cooling water)", "drawing": "PID-101",
+      "sides": [
+        { "id": "process",       "description": "Shell side, process liquid" },
+        { "id": "cooling-water", "description": "Tube side, cooling water" }
+      ]
+    }
   ],
   "valves": [
     { "id": "HV-100",  "tag": "HV-100",  "type": "manual", "body": "gate",      "description": "V-101 inlet isolation",          "drawing": "PID-101" },
@@ -38,25 +44,27 @@
     { "id": "L-103", "tag": "3\"-P-103",  "from": "HV-101",  "to": "P-101",   "medium": "process liquid", "drawing": "PID-101" },
     { "id": "L-104", "tag": "2\"-P-104",  "from": "P-101",   "to": "NRV-101", "medium": "process liquid", "drawing": "PID-101" },
     { "id": "L-105", "tag": "2\"-P-105",  "from": "NRV-101", "to": "HV-102",  "medium": "process liquid", "drawing": "PID-101" },
-    { "id": "L-106", "tag": "2\"-P-106",  "from": "HV-102",  "to": "E-101",   "medium": "process liquid", "drawing": "PID-101" },
-    { "id": "L-107", "tag": "2\"-P-107",  "from": "E-101",   "to": "HV-103",  "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-106", "tag": "2\"-P-106",  "from": "HV-102",  "to": "E-101",   "toSide": "process",         "medium": "process liquid", "drawing": "PID-101" },
+    { "id": "L-107", "tag": "2\"-P-107",  "from": "E-101",   "fromSide": "process",       "to": "HV-103",  "medium": "process liquid", "drawing": "PID-101" },
     { "id": "L-108", "tag": "2\"-P-108",  "from": "HV-103",  "to": "OPC-02",  "medium": "process liquid", "drawing": "PID-101" },
     { "id": "L-109", "tag": "4\"-CW-109", "from": "BL-CWS",  "to": "HV-104",  "medium": "cooling water",  "drawing": "PID-101" },
-    { "id": "L-110", "tag": "4\"-CW-110", "from": "HV-104",  "to": "E-101",   "medium": "cooling water",  "drawing": "PID-101" },
-    { "id": "L-111", "tag": "4\"-CW-111", "from": "E-101",   "to": "HV-105",  "medium": "cooling water",  "drawing": "PID-101" },
+    { "id": "L-110", "tag": "4\"-CW-110", "from": "HV-104",  "to": "E-101",   "toSide": "cooling-water",   "medium": "cooling water",  "drawing": "PID-101" },
+    { "id": "L-111", "tag": "4\"-CW-111", "from": "E-101",   "fromSide": "cooling-water", "to": "HV-105",  "medium": "cooling water",  "drawing": "PID-101" },
     { "id": "L-112", "tag": "4\"-CW-112", "from": "HV-105",  "to": "BL-CWR",  "medium": "cooling water",  "drawing": "PID-101" }
   ],
   "drains": [
     { "id": "DR-100", "tag": "DR-100", "attachedTo": "V-101", "destination": "open-drain", "description": "V-101 bottom drain",  "drawing": "PID-101" },
     { "id": "DR-101", "tag": "DR-101", "attachedTo": "P-101", "destination": "open-drain", "description": "P-101 casing drain",  "drawing": "PID-101" },
-    { "id": "DR-102", "tag": "DR-102", "attachedTo": "E-101", "destination": "open-drain", "description": "E-101 process drain", "drawing": "PID-101" },
-    { "id": "DR-103", "tag": "DR-103", "attachedTo": "L-105", "destination": "open-drain", "description": "P-101 discharge drain (between NRV-101 and HV-102)", "drawing": "PID-101" }
+    { "id": "DR-102", "tag": "DR-102", "attachedTo": "E-101", "side": "process",       "destination": "open-drain", "description": "E-101 process side drain",       "drawing": "PID-101" },
+    { "id": "DR-103", "tag": "DR-103", "attachedTo": "L-105", "destination": "open-drain", "description": "P-101 discharge drain (between NRV-101 and HV-102)", "drawing": "PID-101" },
+    { "id": "DR-104", "tag": "DR-104", "attachedTo": "E-101", "side": "cooling-water", "destination": "open-drain", "description": "E-101 cooling water side drain", "drawing": "PID-101" }
   ],
   "vents": [
     { "id": "VT-100", "tag": "VT-100", "attachedTo": "V-101", "destination": "atmosphere", "description": "V-101 top vent",       "drawing": "PID-101" },
     { "id": "VT-101", "tag": "VT-101", "attachedTo": "L-105", "destination": "atmosphere", "description": "P-101 discharge vent", "drawing": "PID-101" },
-    { "id": "VT-102", "tag": "VT-102", "attachedTo": "E-101", "destination": "atmosphere", "description": "E-101 process vent",   "drawing": "PID-101" },
-    { "id": "VT-103", "tag": "VT-103", "attachedTo": "P-101", "destination": "atmosphere", "description": "P-101 casing vent",    "drawing": "PID-101" }
+    { "id": "VT-102", "tag": "VT-102", "attachedTo": "E-101", "side": "process",       "destination": "atmosphere", "description": "E-101 process side vent",       "drawing": "PID-101" },
+    { "id": "VT-103", "tag": "VT-103", "attachedTo": "P-101", "destination": "atmosphere", "description": "P-101 casing vent",    "drawing": "PID-101" },
+    { "id": "VT-104", "tag": "VT-104", "attachedTo": "E-101", "side": "cooling-water", "destination": "atmosphere", "description": "E-101 cooling water side vent", "drawing": "PID-101" }
   ],
   "instruments": [
     { "id": "PI-101", "tag": "PI-101", "type": "PI", "attachedTo": "L-104", "alarms": [], "interlocks": [], "drawing": "PID-101" }

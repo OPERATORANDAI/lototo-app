@@ -43,7 +43,8 @@
       "required": ["section", "method", "by", "on"],
       "additionalProperties": false,
       "properties": {
-        "section": { "$ref": "#/$defs/id", "description": "Id of any line or node inside the section (not a check valve)" },
+        "section": { "$ref": "#/$defs/id", "description": "Id of any line or node inside the section (not a section splitter)" },
+        "side": { "$ref": "#/$defs/id", "description": "Required when section is equipment with sides" },
         "method": { "type": "string", "minLength": 1, "description": "Described alternative method" },
         "by": { "type": "string", "minLength": 1 },
         "on": { "$ref": "#/$defs/date" }
@@ -93,6 +94,12 @@
         },
         "description": { "type": "string" },
         "drawing": { "$ref": "#/$defs/id" },
+        "sides": {
+          "type": "array",
+          "minItems": 2,
+          "description": "Separate process sides, e.g. shell and tube of a heat exchanger. Connected for isolation, separate sections for drain/vent.",
+          "items": { "$ref": "#/$defs/side" }
+        },
         "lotoOverrides": {
           "type": "object",
           "description": "Overrides for the LOTO of this equipment as target, one per envelope section; each stays visible as a warning",
@@ -102,6 +109,16 @@
             "noVent":  { "type": "array", "items": { "$ref": "#/$defs/methodOverride" } }
           }
         }
+      }
+    },
+
+    "side": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "Unique within the equipment" },
+        "description": { "type": "string" }
       }
     },
 
@@ -185,6 +202,8 @@
         "tag": { "type": "string", "description": "Line number" },
         "from": { "$ref": "#/$defs/id" },
         "to": { "$ref": "#/$defs/id" },
+        "fromSide": { "$ref": "#/$defs/id", "description": "Required when from is equipment with sides" },
+        "toSide": { "$ref": "#/$defs/id", "description": "Required when to is equipment with sides" },
         "medium": { "type": "string" },
         "nominalSize": { "type": "string" },
         "drawing": { "$ref": "#/$defs/id" },
@@ -209,6 +228,7 @@
         "id": { "$ref": "#/$defs/id" },
         "tag": { "$ref": "#/$defs/tag" },
         "attachedTo": { "$ref": "#/$defs/id" },
+        "side": { "$ref": "#/$defs/id", "description": "Required when attachedTo is equipment with sides" },
         "destination": { "enum": ["atmosphere", "open-drain", "closed-drain", "flare", "other"] },
         "description": { "type": "string" },
         "drawing": { "$ref": "#/$defs/id" }
@@ -224,6 +244,7 @@
         "tag": { "$ref": "#/$defs/tag" },
         "type": { "type": "string", "description": "ISA-5.1 letter code, e.g. PI, LT" },
         "attachedTo": { "$ref": "#/$defs/id" },
+        "side": { "$ref": "#/$defs/id", "description": "Required when attachedTo is equipment with sides" },
         "alarms": { "type": "array", "items": { "type": "string" } },
         "interlocks": { "type": "array", "items": { "type": "string" } },
         "drawing": { "$ref": "#/$defs/id" }

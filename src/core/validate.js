@@ -81,6 +81,7 @@ function checkStructure(project) {
   checkEnergySources(project, index, issues);
   checkValveOverrides(project, issues);
   checkLotoOverrides(project, index, issues);
+  checkSides(project, index, issues);
   checkDocuments(project, index, issues);
   return issues;
 }
@@ -197,6 +198,45 @@ function checkLotoOverrides(project, index, issues) {
             override: kind, section: override.section,
           }));
         }
+      }
+    }
+  }
+}
+
+// Equipment with sides needs every reference to it to name a side (CLAUDE.md decision 5);
+// anything else must not name one. Unknown referenced ids are reported by the other checks.
+function checkSides(project, index, issues) {
+  for (const equipment of itemsOf(project, 'equipment')) {
+    const seen = new Set();
+    for (const side of equipment.sides ?? []) {
+      if (seen.has(side.id)) issues.push(issue(ERROR, 'E_SIDE_DUPLICATE', [equipment.id], { side: side.id }));
+      seen.add(side.id);
+    }
+  }
+  const check = (ref, field, nodeId, side) => {
+    const target = index.get(nodeId);
+    if (!target) return;
+    const sides = target.kind === 'equipment' ? target.item.sides : undefined;
+    const params = { field, node: nodeId, side: side ?? null };
+    if (!sides) {
+      if (side !== undefined) issues.push(issue(ERROR, 'E_SIDE_NOT_APPLICABLE', [ref], params));
+    } else if (side === undefined) {
+      issues.push(issue(ERROR, 'E_SIDE_REQUIRED', [ref], params));
+    } else if (!sides.some((s) => s.id === side)) {
+      issues.push(issue(ERROR, 'E_SIDE_UNKNOWN', [ref], params));
+    }
+  };
+  for (const line of itemsOf(project, 'lines')) {
+    check(line.id, 'fromSide', line.from, line.fromSide);
+    check(line.id, 'toSide', line.to, line.toSide);
+  }
+  for (const collection of Object.keys(ATTACHMENT_COLLECTIONS)) {
+    for (const item of itemsOf(project, collection)) check(item.id, 'side', item.attachedTo, item.side);
+  }
+  for (const equipment of itemsOf(project, 'equipment')) {
+    for (const kind of ['noDrain', 'noVent']) {
+      for (const override of equipment.lotoOverrides?.[kind] ?? []) {
+        check(equipment.id, `lotoOverrides.${kind}.side`, override.section, override.side);
       }
     }
   }

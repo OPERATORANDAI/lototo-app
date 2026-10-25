@@ -4,9 +4,11 @@
 // expect.refused    error codes with which validateProject refuses the project (step 2).
 //                   Variants without it must pass validateProject without errors, so that
 //                   they fail only on the isolation rule they are meant to exercise.
-// expect.isolation  expected isolation result for `target`, asserted from step 3 on:
-//                   ok, isolation points (tags), errors (exact), warnings (at least these).
-//                   Section refs are the sorted ids of the lines and nodes in that section.
+// expect.isolation  expected isolation result for `target` (test/isolation.test.js):
+//                   ok, isolation points, errors (exact set), warnings and infos (at least
+//                   these), optionally energySources. An issue may also pin params.path or
+//                   params.section. Section refs are the sorted section members: line and node
+//                   ids, and "<equipment>#<side>" for an equipment side.
 
 const DWG = 'PID-101';
 const SIGNED = { by: 'Demo Approver', on: '2026-10-01' };
@@ -26,12 +28,57 @@ function remove(project, collection, ...ids) {
 }
 
 const valve = (id, type, extra = {}) => ({ id, tag: id, type, drawing: DWG, ...extra });
-const line = (id, from, to) => ({ id, tag: id, from, to, drawing: DWG });
+const line = (id, from, to, extra = {}) => ({ id, tag: id, from, to, drawing: DWG, ...extra });
 const junction = (id) => ({ id, tag: id, drawing: DWG });
-const override = (section, method) => ({ section, method, ...SIGNED });
+const terminal = (id, kind, connectsTo) => ({ id, tag: id, kind, connectsTo, drawing: DWG });
+const point = (id, attachedTo, destination, extra = {}) => ({ id, tag: id, attachedTo, destination, drawing: DWG, ...extra });
+const override = (section, method, side) => ({ section, ...(side && { side }), method, ...SIGNED });
 
 const PUMP_SECTION = ['L-103', 'L-104', 'P-101'];
 const DISCHARGE_SECTION = ['L-105'];
+const E101_PROCESS_SECTION = ['E-101#process', 'L-106', 'L-107'];
+const E101_CW_SECTION = ['E-101#cooling-water', 'L-110', 'L-111'];
+const V101_SECTION = ['L-101', 'L-102', 'V-101'];
+
+// PSV-101 on V-101 without inlet block valve, discharging to the flare header.
+function addReliefValve(p, { outletValve, outletDrainVent }) {
+  p.valves.push(valve('PSV-101', 'safety', { description: 'V-101 relief valve' }));
+  p.terminals.push(terminal('FL-01', 'off-page', 'Flare header'));
+  p.lines.push(line('L-121', 'V-101', 'PSV-101'));
+  if (!outletValve) {
+    p.lines.push(line('L-122', 'PSV-101', 'FL-01'));
+    return;
+  }
+  p.valves.push(valve('HV-108', 'manual', { body: 'gate', description: 'PSV-101 outlet isolation' }));
+  p.lines.push(line('L-122', 'PSV-101', 'HV-108'), line('L-123', 'HV-108', 'FL-01'));
+  if (outletDrainVent) {
+    p.drains.push(point('DR-108', 'L-122', 'open-drain'));
+    p.vents.push(point('VT-108', 'L-122', 'atmosphere'));
+  }
+}
+
+// HV-102 as actuated valve with a given fail position (undefined = not stated), VT-101 removed.
+function actuatedHv102WithoutDischargeVent(p, type, failPosition) {
+  const hv102 = find(p, 'valves', 'HV-102');
+  hv102.type = type;
+  delete hv102.body;
+  if (failPosition === undefined) delete hv102.failPosition;
+  else hv102.failPosition = failPosition;
+  remove(p, 'vents', 'VT-101');
+}
+
+// E-101 without sides: every side reference removed as well.
+function removeE101Sides(p) {
+  delete find(p, 'equipment', 'E-101').sides;
+  for (const l of p.lines) { delete l.fromSide; delete l.toSide; }
+  for (const a of [...p.drains, ...p.vents]) delete a.side;
+}
+
+const DISCHARGE_VENT_ERROR = {
+  ok: false, points: ['HV-101', 'HV-103', 'HV-104', 'HV-105'],
+  errors: [{ code: 'E_NO_VENT', refs: DISCHARGE_SECTION }],
+  warnings: [{ code: 'W_OTHER_EQUIPMENT_IN_ENVELOPE', refs: ['E-101'] }],
+};
 
 // HV-101 removed: V-101 connects directly to P-101.
 function removeSuctionValve(p) {
@@ -86,9 +133,9 @@ export const BASE_EXPECTATIONS = {
     points: ['HV-102', 'HV-103', 'HV-104', 'HV-105'],
     envelopeNodes: ['E-101'],
     envelopeLines: ['L-106', 'L-107', 'L-110', 'L-111'],
-    sections: [['E-101', 'L-106', 'L-107', 'L-110', 'L-111']],
-    drains: ['DR-102'],
-    vents: ['VT-102'],
+    sections: [E101_CW_SECTION, E101_PROCESS_SECTION],
+    drains: ['DR-102', 'DR-104'],
+    vents: ['VT-102', 'VT-104'],
     instruments: [],
     energySources: [],
     errors: [],
@@ -224,10 +271,12 @@ export const VARIANTS = [
       p.junctions.push(junction('J-1'), junction('J-2'));
       p.valves.push(valve('HV-106', 'manual', { body: 'globe', description: 'HV-102 bypass' }));
       find(p, 'lines', 'L-105').to = 'J-1';
-      find(p, 'lines', 'L-106').to = 'J-2';
+      const l106 = find(p, 'lines', 'L-106');
+      l106.to = 'J-2';
+      delete l106.toSide;
       p.lines.push(
         line('L-113', 'J-1', 'HV-102'),
-        line('L-114', 'J-2', 'E-101'),
+        line('L-114', 'J-2', 'E-101', { toSide: 'process' }),
         line('L-115', 'J-1', 'HV-106'),
         line('L-116', 'HV-106', 'J-2'),
       );
@@ -254,7 +303,20 @@ export const VARIANTS = [
     expect: {
       isolation: {
         ok: true, points: ['HV-101', 'HV-102'], errors: [], warnings: [],
-        infos: [{ code: 'I_VALVE_INSIDE_ENVELOPE', refs: ['HV-107'] }],
+        infos: [{ code: 'I_ISOLATOR_INSIDE_ENVELOPE', refs: ['HV-107'] }],
+      },
+    },
+  },
+  {
+    id: 'M14b', description: 'as M14 without VT-103: closed warm-up bypass HV-107 splits, VT-101 does not count', target: 'P-101',
+    apply(p) {
+      VARIANT_BY_ID.M14.apply(p);
+      remove(p, 'vents', 'VT-103');
+    },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-101', 'HV-102'], warnings: [],
+        errors: [{ code: 'E_NO_VENT', refs: ['J-3', 'L-103', 'L-104', 'L-117', 'L-119', 'P-101'] }],
       },
     },
   },
@@ -476,6 +538,141 @@ export const VARIANTS = [
       find(p, 'equipment', 'P-101').lotoOverrides = { noVent: [override('L-999', 'Vent via flange')] };
     },
     expect: { refused: ['E_OVERRIDE_SECTION_UNKNOWN'] },
+  },
+  {
+    id: 'M30', description: 'PSV-101 on V-101 discharges to the flare header without outlet isolation', target: 'V-101',
+    apply(p) { addReliefValve(p, { outletValve: false }); },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-100', 'HV-101'], warnings: [],
+        errors: [
+          { code: 'E_NO_DRAIN', refs: ['L-122'] },
+          { code: 'E_NO_VENT', refs: ['L-122'] },
+          { code: 'E_PSV_OUTLET_NOT_ISOLATED', refs: ['PSV-101'], path: ['V-101', 'PSV-101', 'FL-01'] },
+        ],
+      },
+    },
+  },
+  {
+    id: 'M30b', description: 'PSV-101 outlet isolated by HV-108, outlet spool with own drain and vent', target: 'V-101',
+    apply(p) { addReliefValve(p, { outletValve: true, outletDrainVent: true }); },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-100', 'HV-101', 'HV-108'], errors: [], warnings: [],
+        sections: [['L-101', 'L-102', 'L-121', 'V-101'], ['L-122']],
+      },
+    },
+  },
+  {
+    id: 'M30c', description: 'PSV-101 outlet isolated, but outlet spool has no drain or vent (PSV splits)', target: 'V-101',
+    apply(p) { addReliefValve(p, { outletValve: true, outletDrainVent: false }); },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-100', 'HV-101', 'HV-108'], warnings: [],
+        errors: [{ code: 'E_NO_DRAIN', refs: ['L-122'] }, { code: 'E_NO_VENT', refs: ['L-122'] }],
+      },
+    },
+  },
+  {
+    id: 'M31', description: 'HV-102 on-off FC, VT-101 removed: FC splits, VT-102 does not count', target: 'P-101',
+    apply(p) { actuatedHv102WithoutDischargeVent(p, 'on-off', 'FC'); },
+    expect: { isolation: DISCHARGE_VENT_ERROR },
+  },
+  {
+    id: 'M31b', description: 'HV-102 on-off FO, VT-101 removed: FO does not split, VT-102 counts', target: 'P-101',
+    apply(p) { actuatedHv102WithoutDischargeVent(p, 'on-off', 'FO'); },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-103', 'HV-104', 'HV-105'], errors: [],
+        warnings: [{ code: 'W_OTHER_EQUIPMENT_IN_ENVELOPE', refs: ['E-101'] }],
+        sections: [E101_CW_SECTION, ['E-101#process', 'HV-102', 'L-105', 'L-106', 'L-107'], PUMP_SECTION],
+      },
+    },
+  },
+  {
+    id: 'M31c', description: 'HV-102 on-off FL, VT-101 removed: FL splits (position unknown)', target: 'P-101',
+    apply(p) { actuatedHv102WithoutDischargeVent(p, 'on-off', 'FL'); },
+    expect: { isolation: DISCHARGE_VENT_ERROR },
+  },
+  {
+    id: 'M31d', description: 'HV-102 on-off without fail position, VT-101 removed: unknown splits', target: 'P-101',
+    apply(p) { actuatedHv102WithoutDischargeVent(p, 'on-off', undefined); },
+    expect: { isolation: DISCHARGE_VENT_ERROR },
+  },
+  {
+    id: 'M31e', description: 'HV-102 control valve FO, VT-101 removed: FO does not split', target: 'P-101',
+    apply(p) { actuatedHv102WithoutDischargeVent(p, 'control', 'FO'); },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-103', 'HV-104', 'HV-105'], errors: [],
+        warnings: [{ code: 'W_OTHER_EQUIPMENT_IN_ENVELOPE', refs: ['E-101'] }],
+      },
+    },
+  },
+  {
+    id: 'M32', description: 'DR-104 and VT-104 missing: process side drain/vent do not count for cooling water side', target: 'E-101',
+    apply(p) {
+      remove(p, 'drains', 'DR-104');
+      remove(p, 'vents', 'VT-104');
+    },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-102', 'HV-103', 'HV-104', 'HV-105'], warnings: [],
+        errors: [{ code: 'E_NO_DRAIN', refs: E101_CW_SECTION }, { code: 'E_NO_VENT', refs: E101_CW_SECTION }],
+      },
+    },
+  },
+  {
+    id: 'M32b', description: 'as M32, cooling water side overridden (by side and by line)', target: 'E-101',
+    apply(p) {
+      VARIANT_BY_ID.M32.apply(p);
+      find(p, 'equipment', 'E-101').lotoOverrides = {
+        noDrain: [override('E-101', 'Drain via loosened channel head flange', 'cooling-water')],
+        noVent: [override('L-111', 'Vent via TI pocket connection')],
+      };
+    },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-102', 'HV-103', 'HV-104', 'HV-105'], errors: [],
+        warnings: [
+          { code: 'W_NO_DRAIN_OVERRIDDEN', refs: E101_CW_SECTION },
+          { code: 'W_NO_VENT_OVERRIDDEN', refs: E101_CW_SECTION },
+        ],
+      },
+    },
+  },
+  {
+    id: 'M33', description: 'line to E-101 does not name a side', target: 'E-101',
+    apply(p) { delete find(p, 'lines', 'L-110').toSide; },
+    expect: { refused: ['E_SIDE_REQUIRED'] },
+  },
+  {
+    id: 'M34', description: 'drain on E-101 names an unknown side', target: 'E-101',
+    apply(p) { find(p, 'drains', 'DR-104').side = 'shell'; },
+    expect: { refused: ['E_SIDE_UNKNOWN'] },
+  },
+  {
+    id: 'M35', description: 'side given for equipment without sides', target: 'P-101',
+    apply(p) { find(p, 'drains', 'DR-101').side = 'process'; },
+    expect: { refused: ['E_SIDE_NOT_APPLICABLE'] },
+  },
+  {
+    id: 'M36', description: 'heat exchanger E-101 without defined sides', target: 'E-101',
+    apply: removeE101Sides,
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-102', 'HV-103', 'HV-104', 'HV-105'], errors: [],
+        warnings: [{ code: 'W_SIDES_NOT_DEFINED', refs: ['E-101'] }],
+        sections: [['E-101', 'L-106', 'L-107', 'L-110', 'L-111']],
+      },
+    },
+  },
+  {
+    id: 'M37', description: 'override on E-101 without side', target: 'E-101',
+    apply(p) {
+      find(p, 'equipment', 'E-101').lotoOverrides = { noVent: [override('E-101', 'Vent via flange')] };
+    },
+    expect: { refused: ['E_SIDE_REQUIRED'] },
   },
 ];
 

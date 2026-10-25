@@ -142,28 +142,49 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
 4. **Roterende apparatuur** (pump, compressor, fan, agitator) zonder energiebron → error;
    energiebron zonder isolatievoorziening → error. **Open eind naar atmosfeer** zonder
    isolatie → warning; naar off-page / battery-limit → error (met volledig pad).
-5. **Warmtewisselaar (en elk apparaat) = één knooppunt** in de MVP: alle aansluitingen intern
-   verbonden (conservatief). Aparte zijden via nozzles in een latere `schemaVersion`.
+5. **Zijden van een apparaat** (herzien, akkoord gebruiker 2026-10-25; was: één knooppunt).
+   - Een apparaat kan **zijden** hebben (`equipment.sides`, bv. proces/koelwater bij een
+     warmtewisselaar, mantel bij een reactor). Leidingen naar zo'n apparaat geven de zijde op
+     (`fromSide` / `toSide`), aftap/vent/instrument op het apparaat ook (`side`), en een
+     aftap/vent-overrule op het apparaat ook (`side`). Ontbreekt of onbekend → structuurfout.
+   - Voor de **isolatie** blijven alle zijden van één apparaat verbonden (conservatief: een
+     lekke pijp of plaat verbindt de zijden; de grens groeit over alle zijden mee).
+   - Voor **secties** (beslissing 7) is elke zijde een eigen sectie: een aftap/vent op de ene
+     zijde telt niet voor de andere.
+   - Warmtewisselaar zonder gedefinieerde zijden binnen de grens → warning (aftap/vent per zijde
+     niet controleerbaar).
 6. Zie uitgangspunt: elke structuurfout blokkeert elke LOTO.
-7. **Terugslagklep deelt de grens op in secties** (akkoord gebruiker, 2026-10-25).
-   - Secties = de samenhangende delen van de grens (leidingen + knooppunten binnen de grens)
-     als je de terugslagkleppen wegdenkt. Een terugslagklep hoort zelf bij geen enkele sectie.
+7. **Splitsers delen de grens op in secties** (akkoord gebruiker, 2026-10-25).
+   - Secties = de samenhangende delen van de grens (leidingen, knooppunten en apparaatzijden
+     binnen de grens) als je de splitsers wegdenkt. Een splitser hoort zelf bij geen sectie.
+   - **Splitsers:** terugslagklep; veiligheidsklep (PSV); isolerende klep of blind die aan beide
+     kanten binnen de grens ligt (bv. warm-up-bypass, gesloten tijdens de LOTO); handklep met
+     override "niet isolerend"; kleptype unknown; regelklep en on/off-klep zonder override bij
+     fail-positie FC, FL, `none` of onbekend. **Alleen FO splitst niet** (bij FL is de stand na
+     wegvallen van de lucht onbekend). Apparaatzijden zijn aparte secties (beslissing 5).
    - **Elke sectie heeft een eigen aftap én een eigen vent nodig**; ontbreekt er een → error
-     per sectie (beslissing 3). Aftappen of venten **via een terugslagklep telt niet**: restdruk
-     blijft staan door de openingsdruk, en tegen de stroomrichting in stroomt niets.
-   - Overrule per sectie: `section` = id van een leiding of knooppunt in die sectie, plus
-     methode, naam, datum. Wijst `section` naar een terugslagklep of naar iets buiten de grens
-     van het doelapparaat → error (ongeldige of verouderde overrule).
+     per sectie (beslissing 3). Aftappen of venten **via een splitser telt niet** (bij een
+     terugslagklep: restdruk door de openingsdruk, geen stroming tegen de richting in).
+   - Overrule per sectie: `section` = id van een leiding of knooppunt in die sectie (bij een
+     apparaat met zijden plus `side`), methode, naam, datum. Wijst `section` naar een splitser
+     of naar iets buiten de grens van het doelapparaat → error (ongeldige/verouderde overrule).
+   - Sectieleden in de uitvoer: ids van leidingen en knooppunten; een apparaatzijde als
+     `<apparaat-id>#<zijde-id>` (bv. `E-101#cooling-water`).
    - Basisunit, LOTO P-101: secties {L-103, P-101, L-104} (aftap DR-101, vent VT-103 op het
-     pomphuis) en {L-105} (vent VT-101, aftap DR-103). Faalvarianten M21/M22 in
-     `test/helpers/variants.js`.
+     pomphuis) en {L-105} (vent VT-101, aftap DR-103). LOTO E-101: proceszijde (DR-102, VT-102)
+     en koelwaterzijde (DR-104, VT-104).
+8. **PSV-uitlaat** (akkoord gebruiker, 2026-10-25). De uitlaat van een PSV binnen de grens naar
+   een fakkel- of afblaasheader (terminal off-page / battery-limit) is een extern aansluitpunt
+   dat zelf geïsoleerd moet worden. Ontbreekt die isolatie → error `E_PSV_OUTLET_NOT_ISOLATED`
+   (met pad). De uitlaatleiding tussen PSV en uitlaatafsluiter is een eigen sectie (de PSV
+   splitst) en heeft dus een eigen aftap en vent nodig.
 
 **Verbindingsregels (aantal leidingen per element)**
 | element | verwacht | afwijking |
 |---|---|---|
-| doorlaatklep (check/control/safety/on-off/unknown) | 2 | error |
-| isolerende klep | 2 | 1 = warning (andere zijde niet getekend) |
-| blindflens | 1 | – |
+| doorlaatklep (check/control/safety/on-off/unknown, handklep met override "niet isolerend") | 2 | error |
+| isolerende klep | 2 | 1 = warning (andere zijde niet getekend); > 2 = error |
+| blindflens | 1 | > 1 = error |
 | bril-/spadeflens | 2 | error |
 | junction | ≥ 2 | error |
 | terminal | 1 | error |
@@ -181,7 +202,7 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
 
 Na elke stap: tests draaien, commit, stoppen voor controle door de gebruiker.
 
-Faalvarianten van de voorbeeldunit (M1…M29) met verwachte uitkomst staan centraal in
+Faalvarianten van de voorbeeldunit (M1…M37) met verwachte uitkomst staan centraal in
 `test/helpers/variants.js`; nieuwe veiligheidsregels krijgen daar altijd een variant.
 
 ## Tweetaligheid (NL/EN)

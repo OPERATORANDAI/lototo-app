@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VALVE_TYPES, canIsolate, isOverrideAllowed } from '../src/core/valve-rules.js';
+import { VALVE_TYPES, canIsolate, isOverrideAllowed, splitsSections } from '../src/core/valve-rules.js';
 import { schema } from './helpers/project.js';
 
 const valve = (type, isolationOverride) => ({ id: 'X-1', type, ...(isolationOverride && { isolationOverride }) });
@@ -34,6 +34,21 @@ test('canIsolate throws on a forbidden override instead of guessing', () => {
   for (const type of ['manual', 'control', 'check', 'safety', 'unknown']) {
     assert.throws(() => canIsolate(valve(type, toIsolating)), /not allowed/, type);
   }
+});
+
+test('section splitting (CLAUDE.md decision 7): only fail-open control and on-off valves do not split', () => {
+  for (const type of ['control', 'on-off']) {
+    for (const failPosition of ['FC', 'FL', 'none', undefined]) {
+      assert.equal(splitsSections({ id: 'X-1', type, failPosition }), true, `${type} ${failPosition}`);
+    }
+    assert.equal(splitsSections({ id: 'X-1', type, failPosition: 'FO' }), false, `${type} FO`);
+  }
+  for (const type of ['manual', 'check', 'safety', 'unknown']) {
+    assert.equal(splitsSections(valve(type)), true, type);
+    assert.equal(splitsSections({ ...valve(type), failPosition: 'FO' }), true, `${type} FO`);
+  }
+  assert.equal(splitsSections(valve('manual', toNotIsolating)), true, 'manual overridden to not isolating');
+  assert.equal(splitsSections(valve('on-off', toIsolating)), true, 'on-off overridden to isolating');
 });
 
 test('a type outside the table throws', () => {

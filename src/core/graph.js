@@ -25,8 +25,10 @@ export function buildGraph(project) {
     }
     if (line.from === line.to) throw new Error(`Line ${line.id} connects ${line.from} to itself`);
     lines.set(line.id, line);
-    edges.get(line.from).push(Object.freeze({ line: line.id, neighbour: line.to }));
-    edges.get(line.to).push(Object.freeze({ line: line.id, neighbour: line.from }));
+    const fromSide = line.fromSide ?? null;
+    const toSide = line.toSide ?? null;
+    edges.get(line.from).push(Object.freeze({ line: line.id, neighbour: line.to, side: fromSide, neighbourSide: toSide }));
+    edges.get(line.to).push(Object.freeze({ line: line.id, neighbour: line.from, side: toSide, neighbourSide: fromSide }));
   }
   for (const list of edges.values()) {
     list.sort((a, b) => compareStrings(a.line, b.line) || compareStrings(a.neighbour, b.neighbour));
@@ -63,7 +65,8 @@ class Graph {
     return line;
   }
 
-  // Edges of a node as [{ line, neighbour }], sorted by line id then neighbour id.
+  // Edges of a node as [{ line, neighbour, side, neighbourSide }], sorted by line id then
+  // neighbour id. side / neighbourSide name the equipment side at each end, or null.
   edges(id) {
     const list = this.#edges.get(id);
     if (!list) throw new Error(`Unknown node: ${id}`);
