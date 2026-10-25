@@ -212,7 +212,10 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
     - **druk** (per sectie, akkoord): drukmeter binnen de sectie op 0, vent open zonder
       uitstroming (ook via open eind of alternatieve methode). In een sectie **zonder drukmeter**
       de waarschuwing "controleer dat de vent niet verstopt is; geen uitstroming bewijst niet dat
-      het systeem drukloos is";
+      het systeem drukloos is" in de try-out-regel, én een aparte melding `W_NO_PRESSURE_GAUGE`
+      (warning: de goedkeurder ziet hem en vinkt hem af; akkoord gebruiker). Drukmeter = ISA-code
+      P met afleesfunctie (PI, PT, PG, PR, PC, …); PD.. (verschildruk), PS.. (schakelaar) en PE
+      tellen niet;
     - **temperatuur**: alle apparatuur en leidingen binnen de grens afgekoeld (altijd opgenomen,
       ook zonder HMB).
 

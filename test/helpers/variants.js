@@ -141,7 +141,7 @@ export const BASE_EXPECTATIONS = {
     instruments: ['PI-101'],
     energySources: ['ES-101'],
     errors: [],
-    warnings: [],
+    warnings: [{ code: 'W_NO_PRESSURE_GAUGE', refs: DISCHARGE_SECTION }],
   },
   'V-101': {
     ok: true,
@@ -154,7 +154,7 @@ export const BASE_EXPECTATIONS = {
     instruments: [],
     energySources: [],
     errors: [],
-    warnings: [],
+    warnings: [{ code: 'W_NO_PRESSURE_GAUGE', refs: V101_SECTION }],
   },
   'E-101': {
     ok: true,
@@ -167,7 +167,10 @@ export const BASE_EXPECTATIONS = {
     instruments: [],
     energySources: [],
     errors: [],
-    warnings: [],
+    warnings: [
+      { code: 'W_NO_PRESSURE_GAUGE', refs: E101_CW_SECTION },
+      { code: 'W_NO_PRESSURE_GAUGE', refs: E101_PROCESS_SECTION },
+    ],
   },
 };
 

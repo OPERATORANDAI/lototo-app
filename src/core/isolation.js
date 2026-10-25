@@ -7,7 +7,7 @@
 // issue, and a project that fails validation produces no isolation list at all.
 import { buildGraph } from './graph.js';
 import { ERROR, INFO, WARNING, hasErrors, issue, sortIssues } from './issues.js';
-import { ATTACHMENT_COLLECTIONS, HEADER_DESTINATIONS, NODE_COLLECTIONS, itemsOf } from './model.js';
+import { ATTACHMENT_COLLECTIONS, HEADER_DESTINATIONS, NODE_COLLECTIONS, isPressureGauge, itemsOf } from './model.js';
 import { compareStrings } from './order.js';
 import { validateProject } from './validate.js';
 import { canIsolate, isFailOpenActuated, splitsSections } from './valve-rules.js';
@@ -342,10 +342,16 @@ function buildSections(project, graph, walk, targetId, feeding, issues) {
       issues.push(issue(ERROR, 'E_NO_ATMOSPHERIC_VENT', section.members, { drains: sorted(headerDrains[i]) }));
     }
   });
-  const instruments = sorted(
-    itemsOf(project, 'instruments').filter((a) => sectionOfAttachment(a) !== undefined).map((a) => a.id),
-  );
+  const instrumentsInEnvelope = itemsOf(project, 'instruments').filter((a) => sectionOfAttachment(a) !== undefined);
+  const instruments = sorted(instrumentsInEnvelope.map((a) => a.id));
   if (instruments.length > 0) issues.push(issue(INFO, 'I_INSTRUMENTS_AFFECTED', instruments));
+
+  // Without a pressure gauge, "no discharge at the vent" is the only evidence of zero pressure,
+  // and a blocked vent shows the same (CLAUDE.md decision 11). The approver must see this.
+  const sectionsWithGauge = new Set(instrumentsInEnvelope.filter(isPressureGauge).map(sectionOfAttachment));
+  sections.forEach((section, i) => {
+    if (!sectionsWithGauge.has(i)) issues.push(issue(WARNING, 'W_NO_PRESSURE_GAUGE', section.members));
+  });
 
   // Overrides of the target only; an override that does not resolve to a section of this
   // envelope is invalid or stale and never silently ignored.

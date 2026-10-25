@@ -20,6 +20,13 @@ export const ATTACHMENT_COLLECTIONS = Object.freeze({
 // closed again after draining (CLAUDE.md decision 10).
 export const HEADER_DESTINATIONS = Object.freeze(new Set(['closed-drain', 'flare']));
 
+// An instrument that shows the pressure in its section: ISA-5.1 first letter P with a readout
+// function (I indicate, T transmit, G gauge, R record, C control). Differential pressure (PD..),
+// pressure switches (PS..) and bare elements (PE) do not show that a section is at zero.
+export function isPressureGauge(instrument) {
+  return /^P[ITGRC]/i.test(String(instrument.type).trim());
+}
+
 // Every collection whose items carry an id; ids are unique across all of them.
 export const ID_COLLECTIONS = Object.freeze([
   'drawings',

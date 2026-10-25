@@ -48,7 +48,9 @@ for (const [target, expected] of Object.entries(BASE_EXPECTATIONS)) {
     assert.deepEqual(result.instruments, expected.instruments);
     assert.deepEqual(result.energySources, expected.energySources);
     assertExactErrors(result, expected.errors);
-    assert.deepEqual(ofSeverity(result, 'warning'), [], show(result));
+    const warnings = ofSeverity(result, 'warning');
+    assert.equal(warnings.length, expected.warnings.length, show(result));
+    assertContains(warnings, expected.warnings, 'warnings');
     assert.deepEqual(result.additionalEquipment, []);
   });
 }
@@ -77,7 +79,7 @@ test('base LOTOTO P-101: isolation points, infos and drawing data', () => {
   ]);
   assert.deepEqual(
     result.issues.map((i) => `${i.code} ${i.refs.join(',')}`),
-    ['I_INSTRUMENTS_AFFECTED PI-101', 'I_NOT_AN_ISOLATION_POINT NRV-101', 'I_SINGLE_BLOCK_ONLY HV-101,HV-102'],
+    ['W_NO_PRESSURE_GAUGE L-105', 'I_INSTRUMENTS_AFFECTED PI-101', 'I_NOT_AN_ISOLATION_POINT NRV-101', 'I_SINGLE_BLOCK_ONLY HV-101,HV-102'],
   );
   assert.deepEqual(result.drawings, [{
     id: 'PID-101', number: 'PID-101-001', title: 'Feed drum, feed pump and feed cooler',
@@ -255,4 +257,15 @@ test('the input project is not modified', () => {
   run(project, 'P-101');
   run(project, 'E-101');
   assert.deepEqual(project, before);
+});
+
+test('section without pressure gauge is a warning for the approver; a differential pressure gauge does not count', () => {
+  const sectionWarnings = (result) => ofSeverity(result, 'warning').filter((i) => i.code === 'W_NO_PRESSURE_GAUGE').map((i) => i.refs.join(','));
+  assert.deepEqual(sectionWarnings(run(loadExample(), 'P-101')), ['L-105']);
+  const dp = withP101((p) => { find(p, 'instruments', 'PI-101').type = 'PDI'; });
+  assert.deepEqual(sectionWarnings(dp), ['L-103,L-104,P-101', 'L-105']);
+  const extraGauge = withP101((p) => {
+    p.instruments.push({ id: 'PI-102', tag: 'PI-102', type: 'PI', attachedTo: 'L-105', drawing: 'PID-101' });
+  });
+  assert.deepEqual(sectionWarnings(extraGauge), []);
 });

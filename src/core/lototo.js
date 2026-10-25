@@ -5,7 +5,7 @@
 import { layersNotIncluded, LAYERS_USED } from './completeness.js';
 import { inputHash as computeInputHash } from './hash.js';
 import { generateIsolation } from './isolation.js';
-import { HEADER_DESTINATIONS, ID_COLLECTIONS, itemsOf } from './model.js';
+import { HEADER_DESTINATIONS, ID_COLLECTIONS, isPressureGauge, itemsOf } from './model.js';
 import { compareStrings } from './order.js';
 
 export const LOTOTO_FORMAT = 'lototo/1';
@@ -162,7 +162,7 @@ function tryOutChecks(lototo, powered, equipmentSources, index) {
   for (const s of lototo.sections) {
     const members = new Set(s.members);
     const gauges = lototo.instruments
-      .filter((i) => i.type.toUpperCase().startsWith('P') && members.has(attachmentMember(index.get(i.id).item, index)))
+      .filter((i) => isPressureGauge(i) && members.has(attachmentMember(index.get(i.id).item, index)))
       .map((i) => i.id);
     checks.push({
       energy: 'pressure',

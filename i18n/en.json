@@ -149,6 +149,7 @@
   "issue.W_NO_DRAIN_OVERRIDDEN": "No drain in {refs}; empty using the alternative method: {overrides}.",
   "issue.W_NO_VENT_OVERRIDDEN": "No vent in {refs}; depressurise using the alternative method: {overrides}.",
   "issue.E_NO_DRAIN": "No drain in {refs}: emptying cannot be demonstrated. Add a drain or record an alternative method.",
+  "issue.W_NO_PRESSURE_GAUGE": "No pressure gauge in {refs}: during the Try Out, check that the vent is not blocked; no discharge does not prove that the system is depressurised.",
   "issue.E_NO_ATMOSPHERIC_VENT": "{refs}: drain {drains} discharges to a closed system and is closed again after draining; without a vent to atmosphere in this section the depressurised state cannot be monitored afterwards. Add a vent to atmosphere.",
   "issue.E_NO_VENT":"No vent in {refs}: depressurising cannot be demonstrated, and without air entering the section will not drain. Add a vent or record an alternative method."
 }
