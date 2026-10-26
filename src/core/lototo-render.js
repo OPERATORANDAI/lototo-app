@@ -474,4 +474,7 @@ const TERM_PARAMS = {
 // Messages that start with the parameter take its sentence-initial form.
 const CODE_TERM_PARAMS = {
   E_PID_METADATA_INCOMPLETE: { field: ['fieldSubject'] },
+  E_DEXPI_OPEN_END: { end: ['dexpiEnd'] },
+  I_DEXPI_NOT_IMPORTED: { kind: ['dexpiNotImported'] },
+  I_DEXPI_NOT_IMPORTED_NAMED: { kind: ['dexpiNotImported'] },
 };

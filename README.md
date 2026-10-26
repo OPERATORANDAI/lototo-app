@@ -53,6 +53,15 @@ Print a draft LOTOTO for a piece of equipment as Markdown (`nl` or `en`):
 node scripts/lototo.js examples/unit-101.json P-101 nl
 ```
 
+Show what the DEXPI import recognises in a DEXPI 1.x (Proteus XML) file, and what not:
+
+```sh
+node scripts/dexpi.js "test/fixtures/dexpi/1.3/C01 DEXPI Reference P&ID/C01V04-VER.EX01.xml"
+```
+
+The official DEXPI example files used as test data are in [`test/fixtures/dexpi/`](test/fixtures/dexpi/)
+(CC BY 4.0, DEXPI Initiative).
+
 The data model is defined in [`schema/project.schema.json`](schema/project.schema.json).
 A sample unit (V-101 → P-101 → E-101) is in [`examples/unit-101.json`](examples/unit-101.json).
 

@@ -376,7 +376,54 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      schemafouten → geweigerd met de reden (maximaal vijf schemafouten, de rest geteld); het
      huidige project blijft staan. Onvolledig werk dat aan het schema voldoet, opent wel;
      Controleren meldt wat ontbreekt.
-7. DEXPI-import
+7. DEXPI-import (akkoord gebruiker 2026-10-26). Testdata: de officiële DEXPI-voorbeelden
+   (gitlab.com/dexpi/TrainingTestCases: DEXPI 1.2 en 1.3, ook exports uit AVEVA, AutoCAD P&ID,
+   Comos en SmartPlant; gitlab.com/dexpi/Specification: DEXPI 2.0.1 `reference_pid.xml`),
+   ongewijzigd in `test/fixtures/dexpi/` met bronvermelding (CC BY 4.0).
+   - 7a. Lezen: eigen XML-lezer (`src/core/xml.js`, geen DOCTYPE/entities) en DEXPI 1.x
+     (Proteus-XML) → tussenmodel met de lijst herkend / niet herkend. Nog geen UI. (klaar)
+     Keuzes:
+     - Leidingtopologie: per segment de onderdelen in volgorde tussen de twee einden uit
+       `<Connection>`; poortnummers tellen niet (ongerichte graaf). Ontbrekend einde → error
+       `E_DEXPI_OPEN_END`; einde dat geen leidingonderdeel of apparaat is → error
+       `E_DEXPI_UNKNOWN_REFERENCE`; onderdeel zonder id → error `E_DEXPI_ITEM_WITHOUT_ID`.
+     - `PipingComponentNumber` (C1, C2, … per leiding) is **geen tag** en wordt apart gehouden.
+       Tag = PositionNumber, TagName of het nummer van de aandrijving (ActuatingSystem).
+     - **Bediend, conservatief**: een klep geldt als bediend (dus `control`, niet isolerend) bij
+       elke aanwijzing: ActuatingSystem dat ernaar verwijst, "is referenced by", een
+       Actuator/Diaphragm/Positioner in de klep, een ActuatingFunction op de klep, of op het
+       leidingsegment (dan warning `W_DEXPI_ACTUATOR_UNCLEAR` per klep).
+     - Apparaat met meer dan één chamber en een nozzle zonder chamber → error
+       `E_DEXPI_NOZZLE_CHAMBER_UNKNOWN` (zijde onbekend; komt voor in de DEXPI-referentie zelf).
+     - Instrument: type = categorie + functies (bv. PI), tag = type + nummer; het meetpunt komt
+       uit ProcessSignalGeneratingFunction ("is located in"). Zonder meetpunt niet overgenomen
+       (info); meetpunt niet te vinden → warning.
+     - `scripts/dexpi.js <bestand>` toont wat herkend is en wat niet.
+   - 7b. Omzetten naar het project, importverslag in de tekening, meldingen bij Controleren,
+     "P&ID toevoegen" met XML.
+   - 7c. DEXPI 2.0-lezer naar hetzelfde tussenmodel (kruiscontrole: 2.0-referentie = 1.3 C01).
+   Keuzes:
+   - Alleen klassen uit de DEXPI-specificatie worden herkend (`src/core/dexpi-classes.js`). Niet
+     herkend is nooit stil: in een leiding → klep type `unknown` (error); apparaat → type `other`
+     + warning (energiebronnen controleren); verbinding naar onbekend id of open leidingeinde →
+     error; motor → warning (energiebron handmatig invoeren); overige inhoud (grafiek, labels,
+     signaallijnen, regelkringen, plantstructuur) → één info per soort met aantallen.
+   - **Kleptype uit DEXPI afgeleid**: OperatedValve-familie zonder aandrijving → `manual`; met
+     aandrijving → `control` met fail-positie uit FailAction. Geen algemene "Klopt"-knop: elke
+     LOTOTO toont de isolatiekleppen met een uit DEXPI afgeleid type apart, met "kleptype uit
+     DEXPI – bevestig ter plaatse" en een afvinkvakje per klep (besluit gebruiker 2026-10-26;
+     voorkomt blind aanklikken van alle kleppen tegelijk).
+   - **Aftap en vent** zijn geen DEXPI-klasse: de aftak (T-stuk, klep, blindflens) wordt
+     letterlijk overgenomen; bij Controleren zet de gebruiker hem om met "Omzetten naar
+     aftap/vent". Geen automatische herkenning.
+   - **Klep of blind zonder tag**: automatisch nummer (V-001, …), gemarkeerd zoals T-stukken;
+     binnen de grens warning, als isolatiepunt **error** (geen slot en label op iets dat niet te
+     identificeren is).
+   - Revisiedatum en "as-built door/op" komen nooit uit DEXPI; de gebruiker vult ze in.
+   - Tekening met een bestaand nummer → import geweigerd met melding (opnieuw importeren: Later).
+   - Het DEXPI-bestand wordt bewaard zoals de PDF: standaard in de export, met het vinkje om het
+     weg te laten; de SHA-256 altijd. Nozzles worden geen aparte onderdelen; de zijde komt uit de
+     chamber van de nozzle.
 8. Service worker (de printweergave is naar 5d verplaatst)
 
 Na elke (deel)stap: tests draaien, browsercontrole, commit en push, stoppen voor controle door
@@ -429,6 +476,7 @@ basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
 - Nozzles per aansluiting (verfijning van de zijden uit beslissing 5).
 - Afvinken van warnings bij goedkeuring vastleggen in het projectbestand.
 - Meerdere projecten per browser (nu één project; wisselen via exporteren en openen).
+- DEXPI opnieuw importeren (nieuwe revisie van een bestaande tekening) met vergelijking.
 - **Opheffen van de LOTOTO** (vrijgave na het werk), in deze volgorde: alle persoonlijke sloten
   verwijderd → vents en aftappen sluiten → isolatiepunten openen in de juiste volgorde → breaker
   in → bedieningsschakelaar controleren.

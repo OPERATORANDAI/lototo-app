@@ -564,5 +564,21 @@
   "issue.E_NO_DRAIN": "Geen aftap in {refs}: leegmaken is niet aantoonbaar. Voeg een aftap toe of leg een alternatieve methode vast.",
   "issue.W_NO_PRESSURE_GAUGE": "Geen drukmeter in {refs}: controleer bij de try-out dat de vent niet verstopt is; geen uitstroming bewijst niet dat het systeem drukloos is.",
   "issue.E_NO_ATMOSPHERIC_VENT": "{refs}: aftap {drains} loost naar een gesloten systeem en wordt na leeglopen gesloten; zonder vent naar atmosfeer in deze sectie is de drukloosheid daarna niet te bewaken. Voeg een vent naar atmosfeer toe.",
-  "issue.E_NO_VENT":"Geen vent in {refs}: drukloos maken is niet aantoonbaar en zonder luchttoetreding loopt de sectie niet leeg. Voeg een vent toe of leg een alternatieve methode vast."
+  "issue.E_NO_VENT":"Geen vent in {refs}: drukloos maken is niet aantoonbaar en zonder luchttoetreding loopt de sectie niet leeg. Voeg een vent toe of leg een alternatieve methode vast.",
+
+  "issue.E_DEXPI_DUPLICATE_ID": "Het DEXPI-bestand gebruikt id {refs} meer dan eens (opnieuw op regel {line}): verwijzingen naar dit id zijn niet eenduidig. Laat het bestand opnieuw exporteren.",
+  "issue.E_DEXPI_NOZZLE_WITHOUT_EQUIPMENT": "Nozzle {refs} (regel {line}) hoort in het DEXPI-bestand bij geen apparaat; een leiding naar deze nozzle is niet aangesloten.",
+  "issue.E_DEXPI_NOZZLE_CHAMBER_UNKNOWN": "{tag} heeft meer dan één ruimte (chamber), maar het DEXPI-bestand zegt niet bij welke ruimte nozzle {nozzle} hoort: de zijde van de leiding is onbekend. Leg de zijde vast.",
+  "issue.E_DEXPI_OPEN_END": "Leiding {lineNumber} (DEXPI-segment {refs}) heeft een open einde aan {end} (na {after}): in het DEXPI-bestand is daar niets aangesloten. Vul de aansluiting aan.",
+  "issue.E_DEXPI_UNKNOWN_REFERENCE": "DEXPI-segment {refs} is aangesloten op {id} ({target}): dat is geen leidingonderdeel of apparaat. Dit einde telt als niet aangesloten.",
+  "issue.E_DEXPI_PIPING_CLASS_UNKNOWN": "Onderdeel {refs} (klasse {dexpiClass}, tag {tag}) staat niet in de DEXPI-specificatie en wordt niet herkend: het telt als klep van onbekend type. Kies het juiste type.",
+  "issue.W_DEXPI_EQUIPMENT_TYPE_OTHER": "Apparaat {tag} (DEXPI-klasse {dexpiClass}) heeft geen passend type en is ingevoerd als \"overig\". Controleer de energiebronnen en kies zo nodig een type.",
+  "issue.W_DEXPI_EQUIPMENT_CLASS_UNKNOWN": "Apparaat {tag} heeft klasse {dexpiClass}, die niet in de DEXPI-specificatie staat; ingevoerd als \"overig\". Controleer de energiebronnen en kies zo nodig een type.",
+  "issue.W_DEXPI_DRIVE": "Aandrijving {tag} ({dexpiClass}) gevonden. DEXPI kent geen breaker of MCC: voer de energiebron en de afschakelvoorziening zelf in.",
+  "issue.W_DEXPI_DRIVEN_PART": "In {tag} zit een aangedreven onderdeel ({dexpiClass}). Voer de energiebron en de afschakelvoorziening zelf in.",
+  "issue.W_DEXPI_ACTUATOR_UNCLEAR": "Klep {refs} ({dexpiClass}): een aandrijving staat op leidingsegment {segment}, niet bij de klep zelf. De klep is als bediend aangenomen (niet isolerend). Controleer.",
+  "issue.W_DEXPI_INSTRUMENT_LOCATION": "Instrument {tag}: het meetpunt is niet te vinden in het DEXPI-bestand; het instrument is niet overgenomen.",
+  "issue.E_DEXPI_ITEM_WITHOUT_ID": "DEXPI-segment {refs} bevat een {element} ({dexpiClass}, regel {line}) zonder id: dit onderdeel is niet in de leiding geplaatst. Laat het bestand opnieuw exporteren of vul het onderdeel aan.",
+  "issue.I_DEXPI_NOT_IMPORTED": "Niet overgenomen uit het DEXPI-bestand: {kind} ({count}).",
+  "issue.I_DEXPI_NOT_IMPORTED_NAMED": "Niet overgenomen uit het DEXPI-bestand: {kind} ({count}): {names}."
 }
