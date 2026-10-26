@@ -297,7 +297,13 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      verwijderen van iets waarnaar verwezen wordt, wordt **geweigerd** met de lijst verwijzers.
    - Het P&ID-schema is een automatisch ingedeelde **weergave** van de topologie (geen
      tekenprogramma); klikken opent het bewerkformulier; een gegenereerde LOTOTO wordt
-     gemarkeerd (grens en isolatiepunten).
+     gemarkeerd (grens en isolatiepunten). Leidingen worden haaks getekend (horizontaal/verticaal,
+     ISA-5.1); labels staan boven of onder het symbool, naast de leiding (akkoord gebruiker
+     2026-10-26).
+   - Een **id wordt nooit getypt** (akkoord gebruiker 2026-10-26): het id-veld is verborgen; een
+     nieuw onderdeel krijgt zijn id uit de tag (tekening: uit het nummer). Een T-stuk of leiding
+     zonder tag krijgt een automatisch nummer (T-001, L-001, …), overal zichtbaar gemarkeerd als
+     "automatisch nummer". Een bestaand onderdeel houdt zijn id (interne sleutel).
    - Het controlepaneel toont live `validateProject` en de volledigheidsmeter.
    - Wijzigingen worden nog niet bewaard (stap 6); de UI meldt dat zichtbaar.
    Herziening van de interface (akkoord gebruiker 2026-10-25), zie "Interface" hieronder:
@@ -329,7 +335,20 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      - Klikken op een onderdeel in het schema selecteert het in Details / bewerken en omcirkelt
        het; wijzigen opent het formulier in het paneel, het schema blijft zichtbaar.
      - "Tekening" toont het tekeningbestand zelf (alleen als de inhoud in het project zit).
-   - 5d. Stap 3 LOTOTO maken en de A4-kaart (afdrukken, Markdown-export).
+   - 5d. Stap 3 LOTOTO maken en de A4-kaart (afdrukken, Markdown-export) (klaar). Keuzes:
+     - Eerst het apparaat kiezen (in het schema of de lijst; er is geen standaardkeuze), met de
+       taal van de LOTOTO en een voorlopige uitkomst uit hetzelfde isolatie-algoritme (afsluiten,
+       afschakelen, extra apparatuur, aantal secties); het schema toont grens en isolatiepunten.
+     - De kaart wordt opgebouwd uit het LOTOTO-document via `src/core/lototo-card.js` (getest):
+       het slotnummer staat op de rij waar het punt wordt gesloten of afgeschakeld (bij een
+       bediende klep ook de actuatorenergie, bij een FO-klep de actuatorlucht, bij een aftap naar
+       een gesloten header de aftap); de stap "sloten en labels" verwijst naar die rijen. De
+       try-out is gegroepeerd per energiesoort zonder de volgorde of nummering te wijzigen.
+     - Warnings in "Let op" met afvinkvakje, infos in "Ter info" zonder; extra apparatuur binnen
+       de grens in een eigen kader. Een LOTOTO met fouten toont de banner NIET BRUIKBAAR, de
+       fouten en de analysetabellen, zonder stappen en zonder goedkeuringsblok.
+     - Zinnen komen uit dezelfde renderer als de Markdown-export (`lototoText`); de kaart is
+       papier (licht, ook in donkere modus) en afdrukken toont alleen de kaart op A4.
 6. IndexedDB + JSON-export/import (tekening standaard mee, vinkje "tekening weglaten")
 7. DEXPI-import
 8. Service worker (de printweergave is naar 5d verplaatst)

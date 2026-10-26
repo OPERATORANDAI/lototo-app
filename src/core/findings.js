@@ -35,6 +35,13 @@ export function projectFindings(project, schema, { fileIssues = [] } = {}) {
         infos: of(INFO),
         // Numbered like on the LOTOTO, so "section 2" means the same in both places.
         sections: (isolation.sections ?? []).map((s, i) => ({ number: i + 1, members: s.members })),
+        // Preliminary outcome for choosing equipment in step 3; the LOTOTO itself is generated anew.
+        preview: isolation.refused ? null : {
+          envelope: isolation.envelope,
+          isolationPoints: isolation.isolationPoints.map((p) => p.ref),
+          energySources: isolation.energySources,
+          additionalEquipment: isolation.additionalEquipment.map((e) => e.ref),
+        },
       };
     });
   return { issues, blocked, equipment };

@@ -161,6 +161,10 @@ li.drawing.bad { background: var(--warning-bg); }
 li.drawing.bad > .icon { color: var(--warning); }
 .drawing-text { flex: 1 1 auto; min-width: 0; }
 .from-file-name-note { color: var(--warning); font-weight: 600; font-size: 0.9rem; }
+.auto-number-mark { color: var(--warning); font-weight: 600; font-size: 0.85rem; }
+.with-note { display: grid; gap: 0.2rem; }
+.auto-number-note { color: var(--warning); font-size: 0.85rem; }
+.auto-number-note:empty { display: none; }
 aside.outputs { width: 19rem; flex: none; display: flex; flex-direction: column; gap: 0.7rem; min-height: 0; overflow: auto; }
 .meter-bar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin-top: 0.35rem; }
 .meter-bar span { height: 0.55rem; border-radius: 2px; background: var(--line); }
@@ -286,8 +290,126 @@ table.meta tbody tr { cursor: default; }
 .panel-editor .field { grid-template-columns: 11rem minmax(0, 1fr); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ---------- step 3 (layout completed in step 5d) ---------- */
-main.lototo-step > .panel { flex: 1 1 auto; }
+/* ---------- step 3: make LOTOTO ---------- */
+aside.choose-panel { width: 25rem; }
+.choose-scroll { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.9rem; }
+fieldset.choice-list, fieldset.choice-inline { margin: 0; padding: 0; border: 0; min-width: 0; }
+fieldset.choice-list { display: grid; gap: 0.4rem; }
+fieldset.choice-list legend, fieldset.choice-inline legend { font-weight: 600; font-size: 1.05rem; margin-bottom: 0.4rem; padding: 0; }
+label.choice { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.5rem 0.8rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+label.choice.selected { background: var(--accent-bg); border: 2px solid var(--accent); padding: calc(0.5rem - 1px) calc(0.8rem - 1px); }
+label.choice input, fieldset.choice-inline input { width: 1.15rem; height: 1.15rem; margin: 0.15rem 0 0; accent-color: var(--accent); }
+.choice-text { display: flex; flex-direction: column; }
+fieldset.choice-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.2rem; }
+fieldset.choice-inline legend { width: 100%; }
+fieldset.choice-inline label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2rem; cursor: pointer; }
+.card.preview { display: grid; gap: 0.2rem; font-size: 0.92rem; }
+.card.preview.bad { background: var(--error-bg); border-color: var(--error-line); color: var(--danger-text); }
+.strong { font-weight: 600; }
+button.make { min-height: 2.9rem; font-weight: 600; font-size: 1.05rem; flex: none; }
+/* The outline of a pickable symbol keeps its own look, also inside a highlighted LOTOTO. */
+svg.schema .node .pick * { fill: none !important; stroke: var(--accent) !important; stroke-width: 1.5 !important; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+svg.schema.picking .pipe, svg.schema.picking .node:not(.pickable) { cursor: default; }
+
+aside.card-aside { width: 19rem; flex: none; display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; overflow: auto; }
+.title-card { display: grid; gap: 0.3rem; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.title-row h1 { margin: 0; font-size: 1.3rem; }
+.concept-badge { font-size: 0.8rem; font-weight: 700; padding: 0.1rem 0.7rem; border-radius: 999px; background: #b3261e; color: #fff; }
+.banner.warn-box { background: var(--warning-bg); border-color: var(--warning-line); align-items: flex-start; font-size: 0.92rem; }
+.banner.warn-box > .icon { color: var(--warning); }
+.card-aside .banner.error { align-items: flex-start; font-size: 0.92rem; }
+section.card-scroll { position: relative; flex: 1 1 auto; min-width: 0; overflow: auto; background: #dfe3e8; border: 1px solid #c3cad3; border-radius: 8px; padding: 1.3rem 0; display: flex; justify-content: center; align-items: flex-start; }
+@media (prefers-color-scheme: dark) { section.card-scroll { background: #2a313b; border-color: var(--line); } }
+
+/* The card is paper: fixed light colours and pixel sizes (A4 = 794 px wide at 96 dpi). */
+.lototo-card {
+  --p-text: #1c2430; --p-muted: #3d4654; --p-line: #1c2430; --p-head: #eef1f5; --p-shade: #f3f5f8; --p-red: #b3261e;
+  width: 794px; flex: none; padding: 44px 48px; background: #fff; color: var(--p-text);
+  font-size: 13px; line-height: 1.45; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; color-scheme: light;
+}
+.lototo-card h2 { margin: 0; font-size: 16px; }
+.lototo-card h3 { margin: 4px 0 0; font-size: 14px; }
+.lototo-card p { margin: 0; }
+.lototo-card .note, .lototo-card .muted { color: var(--p-muted); }
+.lototo-card .mono { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+.lototo-card .cap { display: inline-block; }
+.lototo-card .cap::first-letter, table.steps td.text::first-letter { text-transform: uppercase; }
+.concept-bar { background: var(--p-red); color: #fff; padding: 10px 14px; font-weight: 700; font-size: 15px; text-align: center; letter-spacing: 0.02em; }
+.unusable-bar { background: #5c1410; color: #fff; padding: 10px 14px; font-weight: 700; text-align: center; }
+.title-block { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 3px solid var(--p-line); padding-bottom: 10px; }
+.title-block .big { font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: 0.02em; }
+.title-block .sub { font-size: 13px; color: var(--p-muted); margin-top: 4px; }
+.title-block .target { text-align: right; }
+.header-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--p-line); border: 1px solid var(--p-line); }
+.header-grid .cell { background: #fff; padding: 6px 10px; }
+.header-grid .cell.wide { grid-column: 1 / span 2; }
+.header-grid .label, .header-grid .file { font-size: 12px; color: var(--p-muted); }
+.header-grid .drawing + .drawing { margin-top: 4px; }
+.write-in { display: block; height: 19px; }
+.card-section { display: flex; flex-direction: column; gap: 8px; }
+.energy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.energy-box { display: flex; gap: 8px; padding: 8px 10px; border: 1px solid; border-radius: 6px; }
+.energy-electrical { background: #fff1c7; border-color: #d9b44a; color: #5c3d00; }
+.energy-pressure { background: #e3edf9; border-color: #8fb0dc; color: #123d72; }
+.energy-temperature { background: #fde9dc; border-color: #e3a07a; color: #7a2a0c; }
+.energy-pneumatic, .energy-hydraulic, .energy-steam { background: #e0f2f1; border-color: #7fbfb8; color: #0d4d47; }
+.energy-mechanical, .energy-other, .energy-lock { background: var(--p-head); border-color: #b8c0cb; color: var(--p-text); }
+.energy-icon { display: inline-flex; background: none; border: 0; }
+.lototo-card .box { display: flex; gap: 10px; padding: 10px 12px; border-radius: 6px; }
+.lototo-card .box > .icon { margin-top: 1px; }
+.lototo-card .box.issue.warning { background: #fff4d6; border: 2px solid #b07a00; color: #3b2900; }
+.lototo-card .box.issue.warning > .icon { color: #7a5200; }
+.lototo-card .box.issue.error { background: #fde8e7; border: 2px solid var(--p-red); color: #5c1410; }
+.lototo-card .box.issue.error > .icon { color: var(--p-red); }
+.lototo-card .box.issue.small { margin-top: 4px; padding: 4px 6px; border-width: 1px; gap: 6px; font-size: 12px; }
+.lototo-card .box.additional { background: #fff4e5; border: 2px solid #e07b00; font-weight: 600; }
+.lototo-card .box.infos { display: block; background: var(--p-shade); border: 1px solid #c3cad3; }
+.lototo-card .box.infos h2 { font-size: 14px; margin-bottom: 4px; }
+.lototo-card .box ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.lototo-card .related { margin-top: 4px; }
+.lototo-card .tick { flex: none; display: inline-block; width: 16px; height: 16px; border: 2px solid var(--p-line); background: #fff; vertical-align: -3px; }
+table.card-table { width: 100%; border-collapse: collapse; border: 1px solid var(--p-line); }
+table.card-table th, table.card-table td { border: 1px solid var(--p-line); padding: 6px; text-align: left; vertical-align: top; }
+table.card-table thead th { background: var(--p-head); vertical-align: bottom; }
+table.card-table .nr { width: 52px; font-weight: 700; }
+.nr-cell { display: inline-flex; align-items: center; gap: 3px; }
+table.steps td.tag { width: 92px; font-weight: 700; }
+table.steps .position { width: 70px; }
+table.steps td.position { font-weight: 600; }
+table.steps .lock { width: 64px; }
+table.steps td.lock.na, table.steps tr.lock-row { background: var(--p-shade); }
+table.steps td.lock.see { font-size: 11px; color: var(--p-muted); }
+table.steps td.lock.several div { font-size: 11px; min-height: 26px; }
+table.steps .done { width: 32px; text-align: center; }
+table.steps tr.try-out-row td { background: var(--p-text); color: #fff; font-weight: 700; }
+table.try-out td { height: 38px; }
+table.try-out .name { width: 110px; }
+table.try-out .date { width: 78px; }
+table.try-out .initials { width: 58px; }
+table.try-out tr.group td { height: auto; padding: 5px 8px; font-weight: 700; }
+.group-name { display: inline-flex; align-items: center; gap: 6px; }
+.group-name::first-letter { text-transform: uppercase; }
+.choices { display: flex; gap: 14px; margin-top: 4px; }
+.choices span { display: inline-flex; align-items: center; gap: 5px; }
+.approval-check { display: flex; align-items: center; gap: 8px; }
+.sign-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--p-line); font-size: 12px; color: var(--p-muted); }
+.sign-grid > div { padding: 6px 8px 34px; }
+.sign-grid > div + div { border-left: 1px solid var(--p-line); }
+.card-footer { border-top: 1px solid var(--p-line); padding-top: 8px; font-size: 12px; color: var(--p-muted); display: grid; gap: 4px; }
+
+/* Printing shows only the card, on A4. */
+@page { size: A4; margin: 12mm; }
+@media print {
+  html, body, #app { height: auto; overflow: visible; background: #fff; }
+  #app > :not(main), main.lototo-card-step > aside { display: none !important; }
+  main.lototo-card-step { display: block; padding: 0; }
+  section.card-scroll { display: block; overflow: visible; background: none; border: 0; padding: 0; }
+  .lototo-card { width: auto; padding: 0; box-shadow: none; }
+  .lototo-card tr, .lototo-card .box, .energy-box, .header-grid, .sign-grid, .title-block { break-inside: avoid; }
+  .lototo-card h2 { break-after: avoid; }
+}
 
 /* ---------- edit dialog and form ---------- */
 dialog.editor { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); width: min(640px, 94vw); max-height: 90vh; padding: 16px; }
@@ -307,6 +429,7 @@ label.include, label.check { font-weight: normal; display: inline-flex; gap: 6px
 /* ---------- schema ---------- */
 svg.schema { display: block; }
 svg.schema .pipe { cursor: pointer; }
+svg.schema .pipe path { fill: none; stroke-linejoin: round; }
 svg.schema .pipe .pipe-line { stroke: var(--muted); stroke-width: 2; }
 svg.schema .pipe .hit { stroke: transparent; stroke-width: 12; }
 svg.schema .pipe.envelope .pipe-line { stroke: var(--envelope); stroke-width: 4; }
@@ -327,9 +450,3 @@ svg.schema .node:focus-visible circle.ring, svg.schema .node:focus-visible > :nt
 svg.schema text.tag { font-size: 11px; fill: var(--text); stroke: none; }
 svg.schema text.tag.strong { font-weight: 700; font-size: 12px; }
 
-/* ---------- LOTOTO text view ---------- */
-.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
-.status { font-weight: 600; }
-.status.usable { color: var(--ok); }
-.status.unusable, .status.refused { color: var(--danger); }
-pre.lototo-text { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; font-size: 0.85rem; overflow-x: auto; }

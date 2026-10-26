@@ -18,6 +18,12 @@ const PATHS = {
   upload: ['M12 16V4', 'M7 9l5-5 5 5', 'M5 20h14'],
   edit: ['M4 20h4L19 9l-4-4L4 16z'],
   trash: ['M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'],
+  bolt: ['M13 2L4 14h7l-1 8 9-12h-7z'],
+  gauge: ['M12 12l4-4', 'M8 17h8', { circle: { cx: 12, cy: 12, r: 9 } }],
+  thermo: ['M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z', 'M12 9v7'],
+  cog: ['M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1', { circle: { cx: 12, cy: 12, r: 4 } }],
+  print: ['M7 9V3h10v6', 'M7 14h10v7H7z', { rect: { x: 4, y: 9, width: 16, height: 8, rx: 1 } }],
+  download: ['M12 4v12', 'M7 11l5 5 5-5', 'M5 20h14'],
 };
 
 export function icon(name, { size = 18 } = {}) {

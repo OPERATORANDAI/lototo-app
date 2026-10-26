@@ -136,6 +136,33 @@ export function suggestId(project, tag) {
   for (let n = 2; ; n++) if (!findItem(project, `${base}-${n}`)) return `${base}-${n}`;
 }
 
+// Collections whose tag is optional: without a tag an item gets an automatic number, which is
+// marked as such wherever it is shown (it is not a tag on the drawing).
+export const AUTO_NUMBER_PREFIX = Object.freeze({ junctions: 'T', lines: 'L' });
+
+// First free automatic number with this prefix: T-001, T-002, ...
+export function autoNumber(project, prefix) {
+  for (let n = 1; ; n++) {
+    const id = `${prefix}-${String(n).padStart(3, '0')}`;
+    if (!findItem(project, id)) return id;
+  }
+}
+
+// The id of a new item, which the user never types: derived from the tag (the number of a
+// drawing), or an automatic number for a junction or line without tag.
+export function newItemId(project, collection, item) {
+  const name = collection === 'drawings' ? item.number : item.tag;
+  if (String(name ?? '').trim() !== '') return suggestId(project, name);
+  const prefix = AUTO_NUMBER_PREFIX[collection];
+  if (prefix) return autoNumber(project, prefix);
+  return suggestId(project, collection === 'drawings' ? 'PID' : '');
+}
+
+// True when the item is shown by its automatic number because it has no tag.
+export function isAutoNumbered(collection, item) {
+  return Object.hasOwn(AUTO_NUMBER_PREFIX, collection) && String(item?.tag ?? '').trim() === '';
+}
+
 // Starting point for "P&ID toevoegen". A chosen drawing file is attached to the drawing with the
 // same number when there is one (attachTo), else to a new drawing whose number is proposed from
 // the file name and marked as unchecked (CLAUDE.md "Tekeningbestand").

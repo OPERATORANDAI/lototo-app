@@ -74,3 +74,16 @@ test('direct fixes: missing drawing data opens the field on the Documents screen
   assert.equal(fixFor({ code: 'E_INVALID_DATE', refs: ['HV-102'], params: { field: 'isolationOverride.on' } }), null);
   assert.equal(fixFor({ code: 'E_NO_DRAIN', refs: ['L-105'] }), null);
 });
+
+test('preliminary outcome per equipment for step 3: the same isolation points and energy sources', () => {
+  const p101 = projectFindings(loadExample(), schema).equipment.find((e) => e.id === 'P-101');
+  assert.deepEqual(p101.preview.isolationPoints, ['HV-101', 'HV-102']);
+  assert.deepEqual(p101.preview.energySources, ['ES-101']);
+  assert.deepEqual(p101.preview.additionalEquipment, []);
+  assert.ok(p101.preview.envelope.nodes.includes('NRV-101'));
+  assert.ok(p101.preview.envelope.lines.includes('L-105'));
+
+  const project = loadExample();
+  delete project.drawings[0].revision;
+  for (const e of projectFindings(project, schema).equipment) assert.equal(e.preview, null, `${e.id}: a refused LOTOTO has no outcome`);
+});

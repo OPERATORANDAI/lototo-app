@@ -2,7 +2,6 @@
 // which are required; the project decides the choices for references (drawings, nodes, sides).
 // All labels come from i18n. The form never decides anything about isolation: it only edits data,
 // and the live check panel shows what validation and the generator make of it.
-import { suggestId } from '../core/edit.js';
 import { NODE_COLLECTIONS, itemsOf } from '../core/model.js';
 import { validateAgainstSchema } from '../core/schema-check.js';
 import { ACTUATED_VALVE_TYPES } from '../core/valve-rules.js';
@@ -28,13 +27,17 @@ const HIDDEN_FIELDS = new Set(['drawing.file', 'drawing.numberFromFileName', 'dr
 const ID_REF = '#/$defs/id';
 const DATE_REF = '#/$defs/date';
 
-// hidden: top-level fields the caller fills itself (e.g. a suggested id); the draft keeps them.
-export function createItemForm({ schema, defName, value, project, isNew, t, labels, hidden = [] }) {
+// hidden: top-level fields the caller fills itself (e.g. the id); the draft keeps them.
+// autoId(draft): the id of a new item, set before checking and on every value() (the user never
+// types an id). idNote(draft): text shown under the tag, e.g. the automatic number of an untagged
+// junction; it follows what is typed.
+export function createItemForm({ schema, defName, value, project, isNew, t, labels, hidden = [], autoId = null, idNote = null }) {
   const draft = structuredClone(value ?? {});
   const body = h('div', { class: 'form-body' });
   const errorsBox = h('div', { class: 'form-errors', role: 'alert' });
-  let idTouched = !isNew;
-  let idInput = null;
+  const withId = () => {
+    if (isNew && autoId) draft.id = autoId(draft);
+  };
 
   const resolve = (node) => {
     if (!node.$ref) return node;
@@ -99,18 +102,20 @@ export function createItemForm({ schema, defName, value, project, isNew, t, labe
   function textField(name, obj, required, type) {
     const input = h('input', {
       type, value: obj[name] ?? '',
-      oninput: (e) => {
-        setValue(obj, name, type === 'date' ? e.target.value : e.target.value, required);
-        if (name === 'tag' && obj === draft && !idTouched && idInput) {
-          draft.id = suggestId(project, e.target.value);
-          idInput.value = draft.id;
-        }
-        if (name === 'id' && obj === draft) idTouched = true;
-      },
+      oninput: (e) => setValue(obj, name, e.target.value, required),
     });
-    if (name === 'id' && obj === draft) idInput = input;
     if (defName === 'drawing' && name === 'number' && obj === draft && draft.numberFromFileName === true) {
       return row(name, required, fromFileNameMarker(input));
+    }
+    if (name === 'tag' && obj === draft && (autoId || idNote)) {
+      const note = idNote ? h('span', { class: 'auto-number-note', 'aria-live': 'polite' }) : null;
+      const update = () => {
+        withId();
+        if (note) note.textContent = idNote(draft) ?? '';
+      };
+      input.addEventListener('input', update);
+      update();
+      if (note) return row(name, required, h('div', { class: 'with-note' }, input, note));
     }
     return row(name, required, input);
   }
@@ -165,10 +170,8 @@ export function createItemForm({ schema, defName, value, project, isNew, t, labe
     }
   }
 
-  const optionText = (c) => {
-    const tag = labels[c.id] ?? c.id;
-    return `${tag}${tag !== c.id ? ` [${c.id}]` : ''} · ${t(`ui.collection.${c.collection}`)}`;
-  };
+  // Ids are internal and never shown; a choice reads as its tag (or automatic number) and kind.
+  const optionText = (c) => `${labels[c.id] ?? c.id} · ${t(`ui.collection.${c.collection}`)}`;
 
   function refField(name, obj, required) {
     const options = candidates(name).map((c) => ({ value: c.id, text: optionText(c) }));
@@ -266,9 +269,13 @@ export function createItemForm({ schema, defName, value, project, isNew, t, labe
   rerender();
   return {
     element: h('div', { class: 'item-form' }, errorsBox, body),
-    value: () => structuredClone(draft),
+    value: () => {
+      withId();
+      return structuredClone(draft);
+    },
     // Returns true when the item matches the schema; otherwise lists what is missing.
     check() {
+      withId();
       const list = problems();
       errorsBox.replaceChildren(...(list.length > 0 ? [h('p', {}, t('ui.formErrors')), h('ul', {}, list.map((p) => h('li', {}, p)))] : []));
       return list.length === 0;

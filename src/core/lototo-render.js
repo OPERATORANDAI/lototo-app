@@ -9,6 +9,12 @@ export function renderLototoMarkdown(doc, t, { timeZone } = {}) {
   return r.render();
 }
 
+// The text building blocks (labels, issue messages, section names, try-out checks, ...) for
+// another layout of the same document, such as the LOTOTO card, so both say the same.
+export function lototoText(doc, t, { timeZone } = {}) {
+  return new Renderer(doc, t, { timeZone });
+}
+
 // One issue as plain text, e.g. for the live check panel of the editor.
 export function formatIssue(issue, { labels, sections = [], sideDescriptions = {} }, t) {
   const r = new Renderer({ labels, sections, sideDescriptions }, t);
@@ -225,11 +231,7 @@ class Renderer {
       case 'voltageTest':
         return t('tryOut.voltageTest', { equipment: this.label(check.equipment) });
       case 'pressure': {
-        const vents = [
-          ...check.vents.map((id) => this.label(id)),
-          ...check.openEnds.map((id) => t('lototo.openEnd', { terminal: this.label(id) })),
-          ...check.ventOverrides.map((o) => t('lototo.override.cell', { method: o.method })),
-        ].join(', ');
+        const vents = this.pressureVents(check);
         return check.gauges.length > 0
           ? t('tryOut.pressure', { section: check.section, gauges: check.gauges.map((id) => this.label(id)).join(', '), vents })
           : t('tryOut.pressure.noGauge', { section: check.section, vents });
@@ -239,6 +241,16 @@ class Renderer {
       default:
         throw new Error(`Unknown try-out check: ${check.check}`);
     }
+  }
+
+  // How a section's pressure is relieved in the try-out: vents, open ends, alternative methods.
+  pressureVents(check) {
+    const { t } = this;
+    return [
+      ...check.vents.map((id) => this.label(id)),
+      ...check.openEnds.map((id) => t('lototo.openEnd', { terminal: this.label(id) })),
+      ...check.ventOverrides.map((o) => t('lototo.override.cell', { method: o.method })),
+    ].join(', ');
   }
 
   approval() {

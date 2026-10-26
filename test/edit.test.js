@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EditError, deleteItem, drawingDraft, drawingDraftFor, emptyProject, findItem, referencesTo, renameId, saveItem, suggestId,
+  EditError, autoNumber, deleteItem, drawingDraft, drawingDraftFor, emptyProject, findItem, isAutoNumbered, newItemId, referencesTo,
+  renameId, saveItem, suggestId,
 } from '../src/core/edit.js';
 import { validateProject } from '../src/core/validate.js';
 import { loadExample, schema } from './helpers/project.js';
@@ -92,6 +93,30 @@ test('suggested id comes from the tag and is unique', () => {
   assert.equal(suggestId(p, 'P-101'), 'P-101-2');
   assert.equal(suggestId(p, ' 2"-P 109 '), '2-P-109');
   assert.equal(suggestId(p, ''), 'item');
+});
+
+test('a new item gets its id from the tag, or the drawing number', () => {
+  const p = loadExample();
+  assert.equal(newItemId(p, 'valves', { tag: 'HV-199' }), 'HV-199');
+  assert.equal(newItemId(p, 'valves', { tag: 'HV-101' }), 'HV-101-2');
+  assert.equal(newItemId(p, 'lines', { tag: '2"-P-200' }), '2-P-200');
+  assert.equal(newItemId(p, 'drawings', { number: 'PID-102' }), 'PID-102');
+  assert.equal(newItemId(p, 'drawings', { number: '' }), 'PID');
+});
+
+test('a junction or line without tag gets the next free automatic number, marked as such', () => {
+  const p = loadExample();
+  assert.equal(newItemId(p, 'junctions', {}), 'T-001');
+  assert.equal(newItemId(p, 'junctions', { tag: '  ' }), 'T-001');
+  assert.equal(newItemId(p, 'lines', {}), 'L-001');
+  p.junctions.push({ id: 'T-001', drawing: 'PID-101' }, { id: 'T-003', drawing: 'PID-101' });
+  assert.equal(autoNumber(p, 'T'), 'T-002');
+  assert.equal(isAutoNumbered('junctions', { id: 'T-001' }), true);
+  assert.equal(isAutoNumbered('junctions', { id: 'J-1', tag: 'TEE-1' }), false);
+  assert.equal(isAutoNumbered('lines', { id: 'L-001', tag: '' }), true);
+  assert.equal(isAutoNumbered('valves', { id: 'HV-1' }), false);
+  // Other collections need a tag; they never get an automatic number.
+  assert.equal(newItemId(p, 'valves', {}), 'item');
 });
 
 const upload = (suggestedNumber) => ({

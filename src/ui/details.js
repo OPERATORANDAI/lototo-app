@@ -1,7 +1,7 @@
 // "Details / bewerken" panel of step 2: the kinds of components on the left, the tag list on the
 // right. A row is selected with a click (and ringed in the schema); editing opens the form in
 // this panel, so the schema stays in view. Delete is refused while something refers to the item.
-import { EDITABLE_COLLECTIONS } from '../core/edit.js';
+import { EDITABLE_COLLECTIONS, isAutoNumbered } from '../core/edit.js';
 import { formatDate } from '../core/format.js';
 import { itemsOf } from '../core/model.js';
 import { canIsolate } from '../core/valve-rules.js';
@@ -15,7 +15,7 @@ const COLUMNS = {
   equipment: ['tag', 'type', 'description', 'sides'],
   valves: ['tag', 'type', 'description', 'canIsolate'],
   blinds: ['tag', 'type', 'position'],
-  junctions: ['id', 'tag'],
+  junctions: ['tag'],
   terminals: ['tag', 'kind', 'connectsTo'],
   lines: ['tag', 'from', 'to', 'medium'],
   drains: ['tag', 'attachedTo', 'destination'],
@@ -129,6 +129,10 @@ function cell(collection, field, item, t, labels) {
       const d = item.isolationDevice;
       return d ? [t(`term.isolationDevice.${d.type}`), d.tag].filter(Boolean).join(' ') : none;
     }
+    case 'tag':
+      // An untagged junction or line is shown by its automatic number, marked as such.
+      if (isAutoNumbered(collection, item)) return [item.id, ' ', h('span', { class: 'auto-number-mark' }, t('ui.autoNumber'))];
+      return item.tag ?? none;
     case 'number':
       if (collection === 'drawings' && item.numberFromFileName) {
         return [item.number, ' ', h('span', { class: 'from-file-name-note' }, t('ui.fromFileName'))];

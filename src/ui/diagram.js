@@ -2,7 +2,8 @@
 // vessel, heat exchanger, valve, check valve, connection to outside). It is a view for checking
 // the entered connections, not a drawing tool: the real P&ID remains the reference.
 // It scales to its panel. A selected item is ringed; a generated LOTOTO is highlighted.
-import { findItem } from '../core/edit.js';
+// pickable: ids that can be chosen (step 3: equipment), shown with a dashed outline.
+import { findItem, isAutoNumbered } from '../core/edit.js';
 import { h, svg } from './dom.js';
 import { layoutProject } from './layout.js';
 
@@ -10,45 +11,52 @@ const ACTUATED = new Set(['control', 'on-off']);
 const ROTATING = new Set(['pump', 'compressor', 'fan']);
 const UPRIGHT = new Set(['vessel', 'tank', 'column', 'reactor', 'filter']);
 
-export function renderDiagram({ project, t, labels, highlight, selected, onSelect }) {
+export function renderDiagram({ project, t, labels, highlight, selected, onSelect, pickable = null }) {
   const layout = layoutProject(project);
   if (layout.nodes.length === 0) return h('p', { class: 'muted empty-schema' }, t('ui.diagram.empty'));
 
-  const position = new Map(layout.nodes.map((n) => [n.id, n]));
   const select = (id) => {
     const found = findItem(project, id);
     if (found) onSelect(found.collection, id);
   };
-  const activate = (id) => ({
+  const activate = (id) => (pickable && !pickable.has(id) ? {} : {
     tabindex: 0, role: 'button',
     onclick: () => select(id),
     onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(id); } },
   });
 
+  // Untagged junctions and lines are shown by their automatic number, marked in the tooltip.
+  const title = (id) => {
+    const found = findItem(project, id);
+    const label = labels[id] ?? id;
+    return found && isAutoNumbered(found.collection, found.item) ? `${label} (${t('ui.autoNumber')})` : label;
+  };
   const lines = layout.lines.map((l) => {
-    const a = position.get(l.from);
-    const b = position.get(l.to);
+    const d = `M${l.points.map(([x, y]) => `${x},${y}`).join(' L')}`;
     const classes = ['pipe', highlight?.lines.has(l.id) ? 'envelope' : '', selected === l.id ? 'selected' : ''].filter(Boolean).join(' ');
     return svg('g', { class: classes, ...activate(l.id) },
-      svg('title', {}, labels[l.id] ?? l.id),
-      svg('line', { class: 'hit', x1: a.x, y1: a.y, x2: b.x, y2: b.y }),
-      svg('line', { class: 'pipe-line', x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+      svg('title', {}, title(l.id)),
+      svg('path', { class: 'hit', d }),
+      svg('path', { class: 'pipe-line', d }));
   });
   const nodes = layout.nodes.map((n) => {
     const item = findItem(project, n.id)?.item ?? {};
     const classes = ['node', n.kind, item.type ?? '',
-      highlight?.nodes.has(n.id) ? 'envelope' : '', highlight?.points.has(n.id) ? 'point' : '', selected === n.id ? 'selected' : '']
+      highlight?.nodes.has(n.id) ? 'envelope' : '', highlight?.points.has(n.id) ? 'point' : '', selected === n.id ? 'selected' : '',
+      pickable?.has(n.id) ? 'pickable' : '']
       .filter(Boolean).join(' ');
     const { shape, labelY } = symbol(n.kind, item);
     return svg('g', { class: classes, transform: `translate(${n.x} ${n.y})`, ...activate(n.id) },
-      svg('title', {}, labels[n.id] ?? n.id),
+      svg('title', {}, title(n.id)),
       selected === n.id ? svg('circle', { class: 'ring', r: 34 }) : null,
+      // A dashed outline that follows the symbol, so it never runs through the tag.
+      pickable?.has(n.id) ? svg('g', { class: 'pick', transform: 'scale(1.15)' }, symbol(n.kind, item).shape) : null,
       shape,
       svg('text', { class: n.kind === 'equipment' ? 'tag strong' : 'tag', y: labelY, 'text-anchor': 'middle' }, labels[n.id] ?? n.id));
   });
 
   return svg('svg', {
-    class: 'schema', viewBox: `0 0 ${layout.width} ${layout.height}`, preserveAspectRatio: 'xMidYMid meet',
+    class: pickable ? 'schema picking' : 'schema', viewBox: `0 0 ${layout.width} ${layout.height}`, preserveAspectRatio: 'xMidYMid meet',
     role: 'group', 'aria-label': t('ui.diagram.label'),
   }, svg('g', {}, lines), svg('g', {}, nodes));
 }

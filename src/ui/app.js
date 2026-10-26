@@ -3,10 +3,13 @@
 // (saving follows in step 6) and never leaves the browser; an uploaded drawing is only read here.
 import { base64ToBytes, describeUpload, verifyDrawingFiles } from '../core/drawing-file.js';
 import {
-  COLLECTION_DEFS, EditError, deleteItem, drawingDraft, drawingDraftFor, emptyProject, findItem, saveItem,
+  COLLECTION_DEFS, EditError, deleteItem, drawingDraft, drawingDraftFor, emptyProject, findItem, isAutoNumbered, newItemId,
+  saveItem,
 } from '../core/edit.js';
 import { projectFindings } from '../core/findings.js';
+import { formatDateTime } from '../core/format.js';
 import { generateLototo, labelsOf, sideDescriptionsOf } from '../core/lototo.js';
+import { lototoCard, warningCount } from '../core/lototo-card.js';
 import { renderLototoMarkdown } from '../core/lototo-render.js';
 import { itemsOf } from '../core/model.js';
 import { outputReadiness } from '../core/readiness.js';
@@ -19,7 +22,8 @@ import { h } from './dom.js';
 import { renderFindings } from './findings-view.js';
 import { createItemForm } from './form.js';
 import { icon } from './icons.js';
-import { renderLototoView } from './lototo-view.js';
+import { renderLototoCard } from './lototo-card.js';
+import { renderChooseEquipment, renderLototoCardStep } from './lototo-step.js';
 import { drawingViewer, renderPidEntry } from './pid-entry.js';
 import { loadResources } from './resources.js';
 
@@ -49,7 +53,8 @@ const state = {
   editing: null,
   checkView: 'schema',
   drawingId: null,
-  lototo: { target: null, outputLanguage: 'nl', doc: null, text: '' },
+  // Step 3: chosen equipment, language of the LOTOTO, generated document; view 'choose' | 'card'.
+  lototo: { target: null, outputLanguage: 'nl', doc: null, view: 'choose', making: false },
 };
 
 const tr = (language) => (translators[language] ??= createTranslator({ messages: res.messages[language], glossary: res.glossary, language }));
@@ -83,7 +88,8 @@ function writeLanguage(language) {
 
 function setProject(project) {
   state.project = project;
-  state.lototo = { ...state.lototo, doc: null, text: '' };
+  // A LOTOTO always reflects the current input: any change sends step 3 back to the choice.
+  state.lototo = { ...state.lototo, doc: null, view: 'choose', making: false };
   if (!project.equipment?.some((e) => e.id === state.lototo.target)) state.lototo.target = null;
   if (state.selected && !findItem(project, state.selected)) state.selected = null;
   state.fileIssues = null;
@@ -158,6 +164,7 @@ function drawingForm(draft, attachTo) {
   return createItemForm({
     schema: res.schema, defName: 'drawing', value: draft, project: state.project,
     isNew: attachTo === null, t: ui(), labels: labelsOf(state.project), hidden: ['id'],
+    autoId: (d) => newItemId(state.project, 'drawings', d),
   });
 }
 
@@ -256,9 +263,12 @@ function editorFor(collection, id, value) {
   const isProject = collection === PROJECT_META;
   const isNew = !isProject && id === null;
   const current = value ?? (isProject ? state.project.project ?? {} : isNew ? defaultsFor(collection) : findItem(state.project, id).item);
+  // The id is never typed: it follows the tag; an untagged junction or line gets a marked number.
   const form = createItemForm({
     schema: res.schema, defName: isProject ? 'projectMeta' : COLLECTION_DEFS[collection],
-    value: current, project: state.project, isNew, t, labels,
+    value: current, project: state.project, isNew, t, labels, hidden: ['id'],
+    autoId: isProject ? null : (d) => newItemId(state.project, collection, d),
+    idNote: (d) => (isAutoNumbered(collection, d) && d.id ? t('ui.autoNumber.note', { id: d.id }) : null),
   });
   const title = isProject
     ? t('ui.projectMeta')
@@ -339,9 +349,26 @@ function replaceProject(project) {
 }
 
 async function generate(target) {
-  const doc = await generateLototo(state.project, target, res.schema, { generatedAt: new Date().toISOString() });
-  state.lototo = { ...state.lototo, target, doc, text: renderLototoMarkdown(doc, tr(state.lototo.outputLanguage)) };
+  const project = state.project;
+  state.lototo.making = true;
   render();
+  const doc = await generateLototo(project, target, res.schema, { generatedAt: new Date().toISOString() });
+  if (state.project !== project) return;
+  state.lototo = { ...state.lototo, target, doc, view: 'card', making: false };
+  render();
+}
+
+// The Markdown export: the same LOTOTO as text, in the language of the LOTOTO.
+function downloadMarkdown() {
+  const { doc, outputLanguage } = state.lototo;
+  const text = renderLototoMarkdown(doc, tr(outputLanguage));
+  const name = String(labelsOf(state.project)[doc.target.id] ?? doc.target.id).replace(/[^A-Za-z0-9_.-]+/g, '-');
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+  const link = h('a', { href: url, download: `LOTOTO-${name}.md`, hidden: true });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // Open forms are rebuilt in the new language with what has been typed so far.
@@ -466,19 +493,37 @@ function checkStep(t, labels, ready) {
 }
 
 function lototoStep(t, labels) {
-  return h('main', { class: 'work lototo-step' },
-    h('section', { class: 'panel scroll' },
-      h('div', { class: 'work-title' }, h('h1', {}, t('ui.step.lototo'))),
-      renderLototoView({
-        project: state.project, t, labels, state: state.lototo,
-        onTarget: (target) => { state.lototo = { ...state.lototo, target, doc: null, text: '' }; render(); },
-        onOutputLanguage: (language) => {
-          state.lototo.outputLanguage = language;
-          if (state.lototo.doc) state.lototo.text = renderLototoMarkdown(state.lototo.doc, tr(language));
-          render();
-        },
-        onGenerate: (target) => { generate(target).catch(showFatal); },
-      })));
+  const { doc, target, outputLanguage } = state.lototo;
+  if (state.lototo.view === 'card' && doc) {
+    const out = tr(outputLanguage);
+    const card = lototoCard(doc);
+    return renderLototoCardStep({
+      t, labels, doc, warnings: warningCount(card),
+      made: t('ui.lototo.made', { at: formatDateTime(doc.generatedAt, state.uiLanguage), language: t(`ui.languageName.${outputLanguage}`) }),
+      card: renderLototoCard({ doc, card, t: out }),
+      onPrint: () => window.print(),
+      onMarkdown: downloadMarkdown,
+      onOther: () => { state.lototo.view = 'choose'; render(); },
+      onToCheck: () => { state.panel = 'findings'; go('check'); },
+    });
+  }
+  const result = findings();
+  const chosen = result.equipment.find((e) => e.id === target)?.preview;
+  const highlight = chosen
+    ? { target, nodes: new Set(chosen.envelope.nodes), lines: new Set(chosen.envelope.lines), points: new Set(chosen.isolationPoints) }
+    : null;
+  const pick = (id) => { state.lototo = { ...state.lototo, target: id, doc: null }; render(); };
+  return renderChooseEquipment({
+    t, labels, findings: result, project: state.project, target, outputLanguage, making: state.lototo.making,
+    schema: renderDiagram({
+      project: state.project, t, labels, highlight, selected: target,
+      pickable: new Set(result.equipment.map((e) => e.id)),
+      onSelect: (collection, id) => { if (collection === 'equipment') pick(id); },
+    }),
+    onTarget: pick,
+    onLanguage: (language) => { state.lototo.outputLanguage = language; render(); },
+    onMake: (id) => { generate(id).catch(showFatal); },
+  });
 }
 
 function render() {
