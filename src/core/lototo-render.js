@@ -44,6 +44,7 @@ class Renderer {
     this.layers();
     this.issues();
     if (!doc.refused) {
+      this.dexpiValves();
       this.additionalEquipment();
       this.isolationPoints();
       this.energySources();
@@ -86,7 +87,10 @@ class Renderer {
       const file = d.file
         ? `; ${t(d.file.included ? 'lototo.drawingFile' : 'lototo.drawingFile.notIncluded', { name: d.file.name, sha256: d.file.sha256 })}`
         : '';
-      this.line(`- ${drawing}${file}`);
+      const dexpi = d.dexpi
+        ? `; ${t(d.dexpi.included ? 'lototo.dexpiFile' : 'lototo.dexpiFile.notIncluded', { name: d.dexpi.name, sha256: d.dexpi.sha256 })}`
+        : '';
+      this.line(`- ${drawing}${file}${dexpi}`);
     }
     if (doc.drawings.length === 0) this.line(`- ${none}`);
   }
@@ -121,6 +125,21 @@ class Renderer {
       this.line('');
       this.line(`_${t('lototo.issues.acknowledge')}_`);
     }
+  }
+
+  // Isolation valves whose type was derived from DEXPI, one tick box each (CLAUDE.md step 7).
+  dexpiValves() {
+    const { doc, t } = this;
+    if (!doc.dexpiValves?.length) return;
+    this.heading(`⚠ ${t('lototo.h.dexpiValves')}`);
+    this.line(t('lototo.dexpiValves.note'));
+    this.line('');
+    for (const valve of doc.dexpiValves) this.line(`- [ ] ${this.dexpiValveText(valve)}`);
+  }
+
+  dexpiValveText(valve) {
+    const { t } = this;
+    return t('lototo.dexpiValves.item', { valve: this.label(valve.id), type: t(`term.valveType.${valve.type}`), sourceType: valve.sourceType ?? t('lototo.none') });
   }
 
   additionalEquipment() {

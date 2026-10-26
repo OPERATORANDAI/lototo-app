@@ -14,6 +14,8 @@ import { compareStrings } from './order.js';
 export const LOTOTO_FORMAT = 'lototo/1';
 
 const PATH_ISSUES = new Set(['E_PSV_OUTLET_NOT_ISOLATED', 'E_UNISOLATED_PATH']);
+// Shown in a box of their own, one tick box per valve (CLAUDE.md step 7).
+const DEXPI_VALVE_ISSUE = 'W_VALVE_TYPE_FROM_DEXPI';
 const SECTION_FOLLOW_UP_ISSUES = new Set(['E_NO_DRAIN', 'E_NO_VENT']);
 const OVERRIDE_ISSUES = { W_NO_DRAIN_OVERRIDDEN: 'noDrain', W_NO_VENT_OVERRIDDEN: 'noVent' };
 const MOTOR_DRIVEN_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator']);
@@ -52,7 +54,7 @@ export function buildLototo(project, isolation, { generatedAt, inputHash }) {
     drawings: isolation.refused ? itemsOf(project, 'drawings').map(drawingSummary) : isolation.drawings,
     layers: { used: [...LAYERS_USED.lototo], notIncluded: layersNotIncluded(project, 'lototo') },
   };
-  if (isolation.refused) return { ...doc, issueGroups: groupIssues(isolation.issues, project) };
+  if (isolation.refused) return { ...doc, dexpiValves: [], issueGroups: groupIssues(isolation.issues, project) };
 
   const sections = isolation.sections.map((s, i) => ({
     number: i + 1,
@@ -81,7 +83,10 @@ export function buildLototo(project, isolation, { generatedAt, inputHash }) {
     sections,
     additionalEquipment: isolation.additionalEquipment.map((e) => ({ id: e.ref, type: index.get(e.ref).item.type, path: e.path })),
     instruments: isolation.instruments.map((id) => instrumentInfo(index.get(id).item)),
-    issueGroups: groupIssues(isolation.issues, project),
+    // Isolation valves whose type was derived from DEXPI: each is confirmed on site.
+    dexpiValves: isolation.issues.filter((i) => i.code === DEXPI_VALVE_ISSUE)
+      .map((i) => ({ id: i.refs[0], type: i.params.type, sourceType: i.params.sourceType })),
+    issueGroups: groupIssues(isolation.issues.filter((i) => i.code !== DEXPI_VALVE_ISSUE), project),
   };
   // A LOTOTO with errors must not be acted on: no steps (CLAUDE.md).
   lototo.steps = lototo.usable ? buildSteps(lototo, isolation, index) : [];

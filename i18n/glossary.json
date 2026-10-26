@@ -54,6 +54,7 @@
   "terminalKind.off-page": { "nl": "tekeningovergang", "en": "off-page connector" },
   "terminalKind.battery-limit": { "nl": "battery limit", "en": "battery limit" },
   "terminalKind.atmosphere": { "nl": "open eind naar atmosfeer", "en": "open end to atmosphere" },
+  "terminalKind.unknown": { "nl": "onbekende aansluiting", "en": "unknown connection" },
 
   "layer.pid": { "nl": "P&ID", "en": "P&ID" },
   "layer.hmb": { "nl": "massa- en energiebalans (HMB)", "en": "heat and mass balance (HMB)" },

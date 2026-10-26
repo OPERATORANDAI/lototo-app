@@ -303,7 +303,9 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    - Een **id wordt nooit getypt** (akkoord gebruiker 2026-10-26): het id-veld is verborgen; een
      nieuw onderdeel krijgt zijn id uit de tag (tekening: uit het nummer). Een T-stuk of leiding
      zonder tag krijgt een automatisch nummer (T-001, L-001, …), overal zichtbaar gemarkeerd als
-     "automatisch nummer". Een bestaand onderdeel houdt zijn id (interne sleutel).
+     "automatisch nummer". Sinds stap 7 geldt dat ook voor apparaat (E-), klep (V-), blind (B-) en
+     terminal (X-), met strengere regels voor isolatiepunt en doelapparaat (zie stap 7b). Een
+     bestaand onderdeel houdt zijn id (interne sleutel).
    - **Niet-getagd onderdeel op de LOTOTO** (akkoord gebruiker 2026-10-26): een automatisch
      nummer staat op de kaart en in de Markdown overal als "T-001 (automatisch nummer, niet op de
      tekening)". Elk niet-getagd T-stuk of elke niet-getagde leiding binnen de grens geeft een
@@ -386,7 +388,8 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      - Leidingtopologie: per segment de onderdelen in volgorde tussen de twee einden uit
        `<Connection>`; poortnummers tellen niet (ongerichte graaf). Ontbrekend einde → error
        `E_DEXPI_OPEN_END`; einde dat geen leidingonderdeel of apparaat is → error
-       `E_DEXPI_UNKNOWN_REFERENCE`; onderdeel zonder id → error `E_DEXPI_ITEM_WITHOUT_ID`.
+       `E_DEXPI_UNKNOWN_REFERENCE`; onderdeel zonder id houdt zijn plaats in de leiding (info
+       `I_DEXPI_ITEM_WITHOUT_ID`).
      - `PipingComponentNumber` (C1, C2, … per leiding) is **geen tag** en wordt apart gehouden.
        Tag = PositionNumber, TagName of het nummer van de aandrijving (ActuatingSystem).
      - **Bediend, conservatief**: een klep geldt als bediend (dus `control`, niet isolerend) bij
@@ -400,7 +403,43 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
        (info); meetpunt niet te vinden → warning.
      - `scripts/dexpi.js <bestand>` toont wat herkend is en wat niet.
    - 7b. Omzetten naar het project, importverslag in de tekening, meldingen bij Controleren,
-     "P&ID toevoegen" met XML.
+     "P&ID toevoegen" met XML (klaar). Keuzes:
+     - Alles wat de veiligheid raakt, staat **in de projectgegevens** zelf, zodat de gewone
+       controles het melden en de melding verdwijnt zodra het is opgelost (`src/core/dexpi-import.js`):
+       open einde of einde aan iets wat geen leidingonderdeel is → terminal `kind: unknown`
+       (structuurfout `E_TERMINAL_KIND_UNKNOWN`, knop "Aansluiting kiezen"); nozzle zonder chamber
+       → leiding zonder zijde (`E_SIDE_REQUIRED`, knop "Zijde kiezen"); klep zonder tag →
+       automatisch nummer V-…; klasse buiten de specificatie → kleptype `unknown`.
+     - Het importverslag (`drawing.dexpi.notes`) is wat bij het inlezen is gevonden, ingeklapt bij
+       Controleren; het blokkeert nooit iets. Het DEXPI-bestand zelf staat in `drawing.dexpi.file`.
+     - Een bestand met dubbele ids wordt geweigerd (verbindingen niet eenduidig), net als een
+       tekeningnummer dat al bestaat, DEXPI 2.0 (tot 7c) en ongeldige XML; er wordt dan niets
+       ingelezen. Vóór het inlezen toont een venster wat herkend is, wat niet, en wat daarna te doen is.
+     - Doorlaatonderdelen (reducer, flens, filter, …) met twee aansluitingen gaan op in hun leiding
+       (leidingnummer en diameter samengevoegd, bv. "DN 80 / DN 50"); aan een leidingeinde worden ze
+       een terminal `unknown` met de DEXPI-klasse. Een leidingstuk zonder onderdelen en zonder
+       aansluitingen wordt niet overgenomen (staat in het verslag).
+     - Instrument op een klep, blind of terminal → op de leiding ervan (validatie weigert bijlagen op
+       een klep); op een nozzle → op het apparaat (met zijde uit de chamber).
+     - **Isolatieklep of blind zonder tag → error** `E_UNTAGGED_ISOLATION_POINT` (met
+       `_NUMBERED`: leidingnummer en DEXPI-volgnummer, bv. "leiding 47124, C4"), knop "Tag
+       invullen"; doelapparaat zonder tag → error `E_UNTAGGED_TARGET`; ander onderdeel zonder tag
+       binnen de grens → warning `W_UNTAGGED_ITEM`. Varianten M43…M43f.
+     - **Kleptype uit DEXPI**: per isolatieklep met `typeFromDexpi` warning
+       `W_VALVE_TYPE_FROM_DEXPI`, op de kaart en in de Markdown in een eigen kader "Kleptype uit
+       DEXPI – bevestig ter plaatse" met een afvinkvakje per klep (telt mee bij de punten voor de
+       goedkeurder). Het merkteken verdwijnt alleen als de gebruiker het type zelf wijzigt
+       (`keepUserType`), niet bij opslaan zonder wijziging. Varianten M45, M45b.
+     - Apparaat met type `other` en een DEXPI-klasse binnen de grens → warning
+       `W_EQUIPMENT_TYPE_FROM_DEXPI` (energiebronnen controleren), knop "Type kiezen". M46, M46b.
+     - Open einde met onbekende aansluiting blokkeert elke LOTOTO (variant M44).
+     - **Omzetten naar aftap/vent** (`src/core/branch.js`): bij Details › Afsluiters en kleppen
+       voor een handklep in een aftak van een T-stuk of apparaat, met daarachter een blindflens, een
+       open einde of niets. Klep, leidingen en blindflens verdwijnen; de aftap/vent komt op het T-stuk
+       of apparaat (met zijde). Hangt er nog iets aan de aftak (bv. een drukmeter op de blindflens),
+       dan wordt het geweigerd met de lijst: de app verplaatst niets uit zichzelf.
+     - De SHA-256 van het DEXPI-bestand staat op elke LOTOTO bij de tekeninggegevens; alleen die
+       telt mee voor de invoerhash. Export: vinkje "Tekening- en DEXPI-bestanden weglaten".
    - 7c. DEXPI 2.0-lezer naar hetzelfde tussenmodel (kruiscontrole: 2.0-referentie = 1.3 C01).
    Keuzes:
    - Alleen klassen uit de DEXPI-specificatie worden herkend (`src/core/dexpi-classes.js`). Niet
@@ -418,7 +457,11 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      aftap/vent". Geen automatische herkenning.
    - **Klep of blind zonder tag**: automatisch nummer (V-001, …), gemarkeerd zoals T-stukken;
      binnen de grens warning, als isolatiepunt **error** (geen slot en label op iets dat niet te
-     identificeren is).
+     identificeren is). Streng gehouden (besluit gebruiker 2026-10-26): in de praktijk hebben
+     handkleppen een eigen tag en dat is nodig om een LOTOTO betrouwbaar te lopen. De fout is
+     makkelijk op te lossen: de melding toont leidingnummer en volgnummer uit DEXPI (bv. "leiding
+     47126, C5") als hulp om de klep op de tekening te vinden, met een knop "Tag invullen" die
+     direct naar het tagveld gaat.
    - Revisiedatum en "as-built door/op" komen nooit uit DEXPI; de gebruiker vult ze in.
    - Tekening met een bestaand nummer → import geweigerd met melding (opnieuw importeren: Later).
    - Het DEXPI-bestand wordt bewaard zoals de PDF: standaard in de export, met het vinkje om het
@@ -429,7 +472,7 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
 Na elke (deel)stap: tests draaien, browsercontrole, commit en push, stoppen voor controle door
 de gebruiker.
 
-Faalvarianten van de voorbeeldunit (M1…M40, en F1…F8 voor het tekeningbestand) met verwachte
+Faalvarianten van de voorbeeldunit (M1…M46, en F1…F8 voor het tekeningbestand) met verwachte
 uitkomst staan centraal in `test/helpers/variants.js`; nieuwe veiligheidsregels krijgen daar
 altijd een variant.
 
@@ -477,6 +520,9 @@ basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
 - Afvinken van warnings bij goedkeuring vastleggen in het projectbestand.
 - Meerdere projecten per browser (nu één project; wisselen via exporteren en openen).
 - DEXPI opnieuw importeren (nieuwe revisie van een bestaande tekening) met vergelijking.
+- **Projectinstelling "handkleppen hebben geen eigen tag"** (besluit gebruiker 2026-10-26): voor
+  bedrijven waar dat zo is, wordt een isolatieklep zonder tag een warning in plaats van een
+  error, met verplichte identificatie ter plaatse.
 - **Opheffen van de LOTOTO** (vrijgave na het werk), in deze volgorde: alle persoonlijke sloten
   verwijderd → vents en aftappen sluiten → isolatiepunten openen in de juiste volgorde → breaker
   in → bedieningsschakelaar controleren.

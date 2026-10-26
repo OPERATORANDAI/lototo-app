@@ -18,6 +18,19 @@ async function cardFor(variantId, target, change) {
 }
 const row = (card, kind, n = 0) => card.rows.filter((r) => r.kind === kind)[n];
 
+test('valve types from DEXPI: a box of their own with one tick box per isolation valve, not among the other warnings', async () => {
+  const { doc, card } = await cardFor('M45');
+  assert.deepEqual(doc.dexpiValves, [
+    { id: 'HV-101', type: 'manual', sourceType: 'BallValve' },
+    { id: 'HV-102', type: 'manual', sourceType: 'BallValve' },
+  ]);
+  assert.deepEqual(card.dexpiValves, doc.dexpiValves);
+  assert.ok(!card.warnings.some((g) => g.main.code === 'W_VALVE_TYPE_FROM_DEXPI'));
+  const base = await cardFor(null, 'P-101');
+  assert.equal(warningCount(card), warningCount(base.card) + 2, 'each valve is ticked off by the approver');
+  assert.deepEqual(base.doc.dexpiValves, []);
+});
+
 test('base P-101: one row per step, in the order of the LOTOTO, with the position of each point', async () => {
   const { doc, card } = await cardFor(null, 'P-101');
   assert.equal(card.status, 'usable');

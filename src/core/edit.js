@@ -137,8 +137,10 @@ export function suggestId(project, tag) {
 }
 
 // Collections whose tag is optional: without a tag an item gets an automatic number, which is
-// marked as such wherever it is shown (it is not a tag on the drawing).
-export const AUTO_NUMBER_PREFIX = Object.freeze({ junctions: 'T', lines: 'L' });
+// marked as such wherever it is shown (it is not a tag on the drawing). An untagged valve or blind
+// that is an isolation point, or untagged target equipment, is an error on the LOTOTO (CLAUDE.md
+// step 7); a DEXPI import often leaves hand valves without a tag.
+export const AUTO_NUMBER_PREFIX = Object.freeze({ equipment: 'E', valves: 'V', blinds: 'B', junctions: 'T', terminals: 'X', lines: 'L' });
 
 // First free automatic number with this prefix: T-001, T-002, ...
 export function autoNumber(project, prefix) {
@@ -149,7 +151,7 @@ export function autoNumber(project, prefix) {
 }
 
 // The id of a new item, which the user never types: derived from the tag (the number of a
-// drawing), or an automatic number for a junction or line without tag.
+// drawing), or an automatic number for an item without tag.
 export function newItemId(project, collection, item) {
   const name = collection === 'drawings' ? item.number : item.tag;
   if (String(name ?? '').trim() !== '') return suggestId(project, name);
@@ -161,6 +163,15 @@ export function newItemId(project, collection, item) {
 // True when the item is shown by its automatic number because it has no tag.
 export function isAutoNumbered(collection, item) {
   return Object.hasOwn(AUTO_NUMBER_PREFIX, collection) && String(item?.tag ?? '').trim() === '';
+}
+
+// A valve type derived by a DEXPI import stays marked as derived until the user sets another type;
+// from then on it is the user's, and the LOTOTO no longer asks to confirm it on site. Saving the
+// form without changing the type keeps the mark: confirming is done on site, valve by valve.
+export function keepUserType(before, after) {
+  if (before?.typeFromDexpi !== true || before.type === after.type) return after;
+  const { typeFromDexpi, ...rest } = after;
+  return rest;
 }
 
 // Starting point for "P&ID toevoegen". A chosen drawing file is attached to the drawing with the

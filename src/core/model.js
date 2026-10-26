@@ -51,6 +51,11 @@ export function drawingSummary(drawing) {
   if (file !== null && typeof file === 'object') {
     summary.file = { name: file.name, mediaType: file.mediaType, sha256: file.sha256, included: typeof file.data === 'string' };
   }
+  // The DEXPI file the P&ID was imported from: its SHA-256 is on every LOTOTO, like the drawing's.
+  const dexpi = drawing.dexpi?.file;
+  if (dexpi !== null && typeof dexpi === 'object') {
+    summary.dexpi = { name: dexpi.name, sha256: dexpi.sha256, included: typeof dexpi.data === 'string' };
+  }
   return summary;
 }
 

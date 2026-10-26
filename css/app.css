@@ -373,6 +373,9 @@ section.card-scroll { position: relative; flex: 1 1 auto; min-width: 0; overflow
 .lototo-card .box.issue.error > .icon { color: var(--p-red); }
 .lototo-card .box.issue.small { margin-top: 4px; padding: 4px 6px; border-width: 1px; gap: 6px; font-size: 12px; }
 .lototo-card .box.additional { background: #fff4e5; border: 2px solid #e07b00; font-weight: 600; }
+.lototo-card .box.dexpi-valves .note { margin: 0 0 4px; }
+.lototo-card .tick-list { list-style: none; margin: 0; padding: 0; }
+.lototo-card .tick-list li { display: flex; align-items: center; gap: 8px; padding: 2px 0; font-weight: 600; }
 .lototo-card .box.infos { display: block; background: var(--p-shade); border: 1px solid #c3cad3; }
 .lototo-card .box.infos h2 { font-size: 14px; margin-bottom: 4px; }
 .lototo-card .box ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
@@ -449,6 +452,7 @@ svg.schema .node path.bar { fill: none; stroke-width: 2; }
 svg.schema .node path.bar.thin { stroke: var(--muted); stroke-width: 1.2; }
 svg.schema .node circle.dot { fill: var(--text); }
 svg.schema .node .terminal-shape { fill: var(--surface-2); stroke: var(--muted); }
+svg.schema .node.unknown-end .terminal-shape { fill: var(--error-bg); stroke: var(--danger); stroke-dasharray: 4 3; }
 svg.schema .node .mark-text { font-size: 11px; font-weight: 700; fill: var(--danger); stroke: none; }
 svg.schema .node circle.ring { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 3; }
 svg.schema .node.envelope rect, svg.schema .node.envelope path, svg.schema .node.envelope circle:not(.ring) { stroke: var(--envelope); stroke-width: 3; }
@@ -458,3 +462,13 @@ svg.schema .node:focus-visible circle.ring, svg.schema .node:focus-visible > :nt
 svg.schema text.tag { font-size: 11px; fill: var(--text); stroke: none; }
 svg.schema text.tag.strong { font-weight: 700; font-size: 12px; }
 
+
+/* DEXPI import (step 7): preview dialog, import report, convert button. */
+.dialog-scroll { max-height: min(60vh, 560px); overflow: auto; padding-right: 4px; }
+.dexpi-preview h3 { margin: 12px 0 4px; font-size: 14px; }
+.dexpi-preview p { margin: 4px 0; }
+.compact-list { margin: 0; padding-left: 18px; font-size: 13px; }
+.compact-list li { margin: 2px 0; }
+.import-report { padding: 8px 12px; }
+.import-report summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+td.actions .convert { white-space: nowrap; margin-right: 4px; }

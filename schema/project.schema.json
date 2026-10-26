@@ -79,7 +79,50 @@
         "partial": { "type": "boolean" },
         "source": { "enum": ["manual", "dexpi"] },
         "numberFromFileName": { "type": "boolean", "description": "The number was proposed from the file name and is still to be checked by the user" },
-        "file": { "$ref": "#/$defs/drawingFile" }
+        "file": { "$ref": "#/$defs/drawingFile" },
+        "dexpi": { "$ref": "#/$defs/dexpiImport" }
+      }
+    },
+
+    "dexpiImport": {
+      "type": "object",
+      "description": "What the DEXPI import read: the file (like the drawing file, only sha256 counts for the input hash; data may be left out of an export), its format and origin, and the notes on what was not recognised at the time of import. The notes never block anything: whatever affects safety is in the imported data itself and is checked there.",
+      "required": ["file", "format", "notes"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "$ref": "#/$defs/dexpiFile" },
+        "format": { "enum": ["proteus"] },
+        "application": { "type": "string" },
+        "applicationVersion": { "type": "string" },
+        "schemaVersion": { "type": "string" },
+        "originatingSystem": { "type": "string" },
+        "notes": { "type": "array", "items": { "$ref": "#/$defs/storedIssue" } }
+      }
+    },
+
+    "dexpiFile": {
+      "type": "object",
+      "required": ["name", "mediaType", "size", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "File name, only a label" },
+        "mediaType": { "enum": ["application/xml"] },
+        "size": { "type": "integer", "description": "Bytes" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "data": { "type": "string", "description": "File content, base64" }
+      }
+    },
+
+    "storedIssue": {
+      "type": "object",
+      "description": "An issue as recorded at a moment in time (code + refs + params; text via i18n)",
+      "required": ["severity", "code", "refs"],
+      "additionalProperties": false,
+      "properties": {
+        "severity": { "enum": ["error", "warning", "info"] },
+        "code": { "type": "string", "pattern": "^[EWI]_[A-Z0-9_]+$" },
+        "refs": { "type": "array", "items": { "type": "string" } },
+        "params": { "type": "object" }
       }
     },
 
@@ -99,11 +142,13 @@
 
     "equipment": {
       "type": "object",
-      "required": ["id", "tag", "type", "drawing"],
+      "description": "Without a tag the equipment is shown by its automatic number (E-001); a LOTOTO for it is refused until it has a tag",
+      "required": ["id", "type", "drawing"],
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "tag": { "$ref": "#/$defs/tag" },
+        "sourceType": { "type": "string", "description": "Original class from the import (DEXPI)" },
         "type": {
           "enum": ["vessel", "tank", "column", "reactor", "heat-exchanger", "electric-heater", "filter",
                    "pump", "compressor", "fan", "agitator", "other"],
@@ -141,14 +186,16 @@
 
     "valve": {
       "type": "object",
-      "description": "canIsolate is not stored; it is derived from type in src/core/valve-rules.js",
-      "required": ["id", "tag", "type", "drawing"],
+      "description": "canIsolate is not stored; it is derived from type in src/core/valve-rules.js. Without a tag the valve is shown by its automatic number (V-001); as an isolation point that is an error.",
+      "required": ["id", "type", "drawing"],
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "tag": { "$ref": "#/$defs/tag" },
         "type": { "enum": ["manual", "control", "on-off", "check", "safety", "unknown"] },
-        "sourceType": { "type": "string", "description": "Original class from import when type = unknown" },
+        "sourceType": { "type": "string", "description": "Original class from the import (DEXPI)" },
+        "sourceNumber": { "type": "string", "description": "Piping component number from the import (C1, C2, ... within a line): not a plant tag, only a help to find the item on the drawing" },
+        "typeFromDexpi": { "type": "boolean", "description": "The type was derived from the DEXPI class and actuator; every LOTOTO asks to confirm it on site. Cleared when the user sets the type." },
         "body": { "enum": ["gate", "globe", "ball", "butterfly", "plug", "needle", "diaphragm", "other"] },
         "failPosition": { "enum": ["FO", "FC", "FL", "none"] },
         "description": { "type": "string" },
@@ -171,11 +218,14 @@
 
     "blind": {
       "type": "object",
-      "required": ["id", "tag", "type", "drawing"],
+      "description": "Without a tag the blind is shown by its automatic number (B-001); as an isolation point that is an error",
+      "required": ["id", "type", "drawing"],
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "tag": { "$ref": "#/$defs/tag" },
+        "sourceType": { "type": "string", "description": "Original class from the import (DEXPI)" },
+        "sourceNumber": { "type": "string", "description": "Piping component number from the import, not a plant tag" },
         "type": { "enum": ["spectacle", "spade", "blind-flange"] },
         "position": { "enum": ["open", "closed"] },
         "description": { "type": "string" },
@@ -197,13 +247,14 @@
 
     "terminal": {
       "type": "object",
-      "description": "Explicit end of the drawn piping: off-page connector, battery limit or open end to atmosphere",
-      "required": ["id", "tag", "kind", "drawing"],
+      "description": "Explicit end of the drawn piping: off-page connector, battery limit or open end to atmosphere. Kind unknown: an open end from an import whose connection is not known; an error until the user chooses. Without a tag it is shown by its automatic number (X-001).",
+      "required": ["id", "kind", "drawing"],
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "tag": { "$ref": "#/$defs/tag" },
-        "kind": { "enum": ["off-page", "battery-limit", "atmosphere"] },
+        "kind": { "enum": ["off-page", "battery-limit", "atmosphere", "unknown"] },
+        "sourceType": { "type": "string", "description": "Original class from the import (DEXPI), e.g. the fitting at an open end" },
         "connectsTo": { "type": "string" },
         "drawing": { "$ref": "#/$defs/id" }
       }

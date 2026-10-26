@@ -50,37 +50,46 @@ export async function describeUpload(fileName, bytes) {
   };
 }
 
-// Checks every embedded drawing file against its recorded hash, size and type. A mismatch means
-// the drawing shown is not the one the hash on the LOTOTO stands for: error. A file recorded
-// without embedded copy is fine, but stated (info).
+// Checks every embedded drawing file and imported DEXPI file against its recorded hash, size and
+// type. A mismatch means the file is not the one the hash on the LOTOTO stands for: error. A file
+// recorded without embedded copy is fine, but stated (info).
 export async function verifyDrawingFiles(project) {
   const issues = [];
   for (const drawing of itemsOf(project, 'drawings')) {
-    const file = drawing.file;
-    if (file === null || typeof file !== 'object') continue;
-    if (file.data === undefined) {
-      issues.push(issue(INFO, 'I_DRAWING_FILE_NOT_INCLUDED', [drawing.id], { name: file.name ?? null }));
-      continue;
-    }
-    const bytes = base64ToBytes(file.data);
-    if (!bytes) {
-      issues.push(issue(ERROR, 'E_DRAWING_FILE_DATA_INVALID', [drawing.id], { name: file.name ?? null }));
-      continue;
-    }
-    const actual = {
-      sha256: await sha256HexBytes(bytes),
-      size: bytes.length,
-      mediaType: detectFileKind(bytes).mediaType,
-    };
-    for (const field of ['sha256', 'size', 'mediaType']) {
-      if (actual[field] !== file[field]) {
-        issues.push(issue(ERROR, 'E_DRAWING_FILE_MISMATCH', [drawing.id], {
-          name: file.name ?? null, field, recorded: file[field] ?? null, actual: actual[field],
-        }));
-      }
-    }
+    await verifyFile(drawing.id, drawing.file, FILE_ISSUES.drawing, issues);
+    await verifyFile(drawing.id, drawing.dexpi?.file, FILE_ISSUES.dexpi, issues);
   }
   return sortIssues(issues);
+}
+
+const FILE_ISSUES = {
+  drawing: { notIncluded: 'I_DRAWING_FILE_NOT_INCLUDED', invalid: 'E_DRAWING_FILE_DATA_INVALID', mismatch: 'E_DRAWING_FILE_MISMATCH' },
+  dexpi: { notIncluded: 'I_DEXPI_FILE_NOT_INCLUDED', invalid: 'E_DEXPI_FILE_DATA_INVALID', mismatch: 'E_DEXPI_FILE_MISMATCH' },
+};
+
+async function verifyFile(drawingId, file, codes, issues) {
+  if (file === null || typeof file !== 'object') return;
+  if (file.data === undefined) {
+    issues.push(issue(INFO, codes.notIncluded, [drawingId], { name: file.name ?? null }));
+    return;
+  }
+  const bytes = base64ToBytes(file.data);
+  if (!bytes) {
+    issues.push(issue(ERROR, codes.invalid, [drawingId], { name: file.name ?? null }));
+    return;
+  }
+  const actual = {
+    sha256: await sha256HexBytes(bytes),
+    size: bytes.length,
+    mediaType: detectFileKind(bytes).mediaType,
+  };
+  for (const field of ['sha256', 'size', 'mediaType']) {
+    if (actual[field] !== file[field]) {
+      issues.push(issue(ERROR, codes.mismatch, [drawingId], {
+        name: file.name ?? null, field, recorded: file[field] ?? null, actual: actual[field],
+      }));
+    }
+  }
 }
 
 export function bytesToBase64(bytes) {

@@ -271,18 +271,22 @@ class ProteusReader {
             this.countNotImported('unknownElements', child.name);
             continue;
           }
-          // An item without id cannot be placed in the line: an error, not left out quietly.
-          if (child.attributes.ID === undefined) {
-            this.notes.push(issue(ERROR, 'E_DEXPI_ITEM_WITHOUT_ID', [segment.attributes.ID ?? '?'], {
+          // An item without id has its place in the flow order all the same: it gets a reference
+          // of its own ("#line-<n>", never a valid XML id), so it is not left out.
+          let ref = child.attributes.ID;
+          if (ref === undefined) {
+            ref = `#line-${child.line}`;
+            this.notes.push(issue(INFO, 'I_DEXPI_ITEM_WITHOUT_ID', [ref], {
               element: child.name, dexpiClass: child.attributes.ComponentClass ?? null, line: child.line,
             }));
-            continue;
           }
-          if (child.name !== 'Equipment') {
-            items.push(this.pipingItem(child, segment));
-            itemIds.add(child.attributes.ID);
+          if (child.name === 'Equipment') {
+            if (ref !== child.attributes.ID) this.countNotImported('withoutId', child.name);
+          } else {
+            items.push(this.pipingItem(child, segment, ref));
+            itemIds.add(ref);
           }
-          chain.push({ ref: child.attributes.ID });
+          chain.push({ ref });
         }
         const connection = firstChild(segment, 'Connection')?.attributes ?? {};
         const from = this.end(connection.FromID, segment);
@@ -354,8 +358,7 @@ class ProteusReader {
     }
   }
 
-  pipingItem(node, segment) {
-    const ref = node.attributes.ID;
+  pipingItem(node, segment, ref = node.attributes.ID) {
     const attributes = attributesOf(node);
     const dexpiClass = node.attributes.ComponentClass ?? node.name;
     let classified = classifyPipingItem(dexpiClass);

@@ -2,10 +2,13 @@
 // work area of screen height (CLAUDE.md "Interface"). The project is saved in this browser
 // (IndexedDB) after every change and can be exported and opened as a JSON file; plant data never
 // leaves the browser, and an uploaded drawing is only read here.
+import { BRANCH_PROBLEMS, branchAt, convertBranch } from '../core/branch.js';
+import { DexpiError } from '../core/dexpi.js';
+import { prepareDexpiImport } from '../core/dexpi-import.js';
 import { base64ToBytes, describeUpload, verifyDrawingFiles } from '../core/drawing-file.js';
 import {
-  COLLECTION_DEFS, EditError, deleteItem, drawingDraft, drawingDraftFor, emptyProject, findItem, isAutoNumbered, newItemId,
-  saveItem,
+  COLLECTION_DEFS, EditError, deleteItem, drawingDraft, drawingDraftFor, emptyProject, findItem, isAutoNumbered, keepUserType,
+  newItemId, saveItem,
 } from '../core/edit.js';
 import { projectFindings } from '../core/findings.js';
 import { formatBytes, formatDateTime } from '../core/format.js';
@@ -336,13 +339,141 @@ async function handleFile(file) {
   const upload = await describeUpload(file.name, bytes);
   if (upload.kind === 'drawing') {
     startPidEntry(upload, bytes);
+  } else if (upload.kind === 'xml') {
+    await readDexpiFile(file.name, bytes);
   } else {
-    state.notice = upload.kind === 'xml'
-      ? { kind: 'info', text: t('ui.upload.xml', { name: file.name }), manual: true }
-      : { kind: 'error', text: t('ui.upload.unknown', { name: file.name }) };
+    state.notice = { kind: 'error', text: t('ui.upload.unknown', { name: file.name }) };
     closePidEntry();
     go('documents');
   }
+}
+
+// ---------- DEXPI import (CLAUDE.md step 7) ----------
+
+// A DEXPI file is read in only after the user has seen what is recognised and what not. A file
+// that cannot be read in is refused with the reason; the project stays as it was.
+async function readDexpiFile(name, bytes) {
+  const t = ui();
+  const base = state.project;
+  let plan;
+  try {
+    plan = await prepareDexpiImport(base, name, bytes);
+  } catch (error) {
+    if (!(error instanceof DexpiError)) throw error;
+    const params = { name, ...error.params, ids: error.params.ids?.join(', '), line: error.params.at?.line, column: error.params.at?.column };
+    showDialog(t('ui.dexpi.title', { name }), [h('p', {}, t(`ui.dexpi.${error.code}`, params))], []);
+    return;
+  }
+  showDialog(t('ui.dexpi.title', { name }), dexpiPreview(plan, t), [{
+    label: t('ui.dexpi.import'),
+    onclick: () => {
+      if (state.project !== base) {
+        showDialog(t('ui.dexpi.title', { name }), [h('p', {}, t('ui.dexpi.changed'))], []);
+        return;
+      }
+      closePidEntry();
+      Object.assign(state, { notice: null, step: 'check', panel: 'findings', editing: null, selected: null, checkView: 'schema' });
+      setProject(plan.project);
+    },
+  }]);
+}
+
+// What the import will add, what it recognised, what not, and what is left to do.
+function dexpiPreview(plan, t) {
+  const { summary } = plan;
+  const drawing = plan.project.drawings.find((d) => d.id === summary.drawing.id);
+  const labels = labelsOf(plan.project);
+  const autoNumbered = autoNumberedOf(plan.project);
+  const note = (issue) => h('li', { class: `finding ${issue.severity}` },
+    h('strong', {}, `${t(`ui.severity.${issue.severity}`)}: `), formatIssue(issue, { labels, autoNumbered }, t).message);
+  const notes = drawing.dexpi.notes;
+  const attention = notes.filter((n) => n.severity !== 'info');
+  const infos = notes.filter((n) => n.severity === 'info');
+  const added = Object.entries(summary.added).filter(([, n]) => n > 0)
+    .map(([collection, n]) => h('li', {}, `${t(`ui.collection.${collection}`)}: ${n}`));
+  const recognised = Object.entries(summary.recognised).map(([kind, classes]) => h('li', {},
+    h('strong', {}, `${dexpiKindLabel(kind, t)}: `),
+    Object.entries(classes).map(([name, n]) => `${name} ×${n}`).join(', ')));
+  const todo = [
+    t('ui.dexpi.todo.metadata'),
+    summary.openEnds > 0 ? t('ui.dexpi.todo.openEnds', { n: summary.openEnds }) : null,
+    summary.untaggedValves > 0 ? t('ui.dexpi.todo.untagged', { n: summary.untaggedValves }) : null,
+    summary.derivedValves > 0 ? t('ui.dexpi.todo.derived', { n: summary.derivedValves }) : null,
+    t('ui.dexpi.todo.drains'),
+  ].filter(Boolean);
+  return h('div', { class: 'scroll dialog-scroll dexpi-preview' },
+    h('p', {}, h('strong', {}, t('ui.dexpi.drawing', {
+      number: summary.drawing.number, revision: summary.drawing.revision ?? t('ui.none'),
+      title: summary.drawing.title ? ` — ${summary.drawing.title}` : '',
+    })), summary.drawing.numberFromFileName ? h('span', { class: 'from-file-name-note' }, ` ${t('ui.fromFileName')}`) : null),
+    summary.origin ? h('p', { class: 'muted small' }, t('ui.dexpi.origin', { system: summary.origin, version: summary.version ?? '?' })) : null,
+    h('h3', {}, t('ui.dexpi.added')), h('ul', { class: 'compact-list' }, added),
+    h('h3', {}, t('ui.dexpi.recognised')), h('ul', { class: 'compact-list' }, recognised),
+    h('h3', {}, t('ui.dexpi.notRecognised')),
+    attention.length > 0 ? h('ul', { class: 'findings' }, attention.map(note)) : h('p', { class: 'muted' }, t('ui.dexpi.noNotes')),
+    infos.length > 0 ? h('details', { class: 'infos' }, h('summary', {}, t('ui.dexpi.infos', { n: infos.length })), h('ul', { class: 'findings' }, infos.map(note))) : null,
+    h('h3', {}, t('ui.dexpi.todo')), h('ul', { class: 'compact-list' }, todo.map((line) => h('li', {}, line))));
+}
+
+function dexpiKindLabel(kind, t) {
+  const [group, sub] = kind.split(':');
+  if (group === 'equipment') return t(`term.equipmentType.${sub}`);
+  if (group === 'valve') return t(sub === 'actuated' ? 'ui.dexpi.kind.valveActuated' : 'ui.dexpi.kind.valveManual');
+  if (group === 'check' || group === 'safety') return t(`term.valveType.${group}`);
+  if (group === 'blind') return t('ui.collection.blinds');
+  return t(`ui.dexpi.kind.${group}`);
+}
+
+// "Omzetten naar aftap/vent" (decision 2): only on the user's choice, never by the app itself.
+function openConvertDialog(valveId) {
+  const t = ui();
+  const labels = labelsOf(state.project);
+  const label = (id) => labels[id] ?? id;
+  const branch = branchAt(state.project, valveId);
+  const title = t('ui.branch.title', { valve: label(valveId) });
+  if (branch.problem) {
+    const error = new EditError(BRANCH_PROBLEMS[branch.problem], { id: valveId, ...(branch.refs ? { refs: branch.refs } : {}) });
+    showDialog(title, [h('p', {}, editMessage(error, labels))], []);
+    return;
+  }
+  const valve = findItem(state.project, valveId).item;
+  const kind = h('select', {}, ['drains', 'vents'].map((c) => h('option', { value: c }, t(`ui.collection.${c}`))));
+  const tag = h('input', { type: 'text', value: valve.tag ?? '' });
+  const destination = h('select', {},
+    h('option', { value: '' }, t('ui.branch.choose')),
+    res.schema.$defs.attachmentPoint.properties.destination.enum.map((d) => h('option', { value: d }, t(`term.destination.${d}`))));
+  const errors = h('div', { class: 'form-errors', role: 'alert' });
+  const dialog = h('dialog', { class: 'editor' },
+    h('form', {
+      onsubmit: (e) => {
+        e.preventDefault();
+        if (destination.value === '') {
+          errors.textContent = t('ui.branch.destinationRequired');
+          return;
+        }
+        try {
+          const result = convertBranch(state.project, valveId, { kind: kind.value, tag: tag.value, destination: destination.value });
+          dialog.close();
+          Object.assign(state, { collection: kind.value, selected: result.id, editing: null });
+          setProject(result.project);
+        } catch (error) {
+          if (!(error instanceof EditError)) throw error;
+          errors.textContent = editMessage(error, labels);
+        }
+      },
+    },
+    h('h2', {}, title),
+    h('p', {}, t('ui.branch.text', { removed: branch.removed.map(label).join(', '), host: label(branch.host) })),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('ui.branch.kind')), kind),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('ui.field.tag')), tag),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('ui.branch.destination')), destination),
+    errors,
+    h('div', { class: 'dialog-actions' },
+      h('button', { type: 'button', class: 'secondary', onclick: () => dialog.close() }, t('ui.cancel')),
+      h('button', { type: 'submit' }, t('ui.branch.button')))));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 function drawingForm(draft, attachTo) {
@@ -421,8 +552,13 @@ function applyFix(fix) {
       startDrawingEdit(fix.drawing);
       return;
     case 'addTag':
-      editInPanel(fix.collection, fix.item, 'tag');
+    case 'chooseConnection':
+    case 'chooseSide':
+    case 'chooseType': {
+      const collection = fix.collection ?? findItem(state.project, fix.item)?.collection;
+      if (collection) editInPanel(collection, fix.item, fix.field ?? 'tag');
       return;
+    }
     default:
       throw new Error(`Unknown fix: ${fix.kind}`);
   }
@@ -467,9 +603,10 @@ function editorFor(collection, id, value) {
 function saveEditor(editor, done) {
   if (!editor.form.check()) return;
   try {
+    const before = editor.isNew || editor.isProject ? null : findItem(state.project, editor.id)?.item;
     const next = editor.isProject
       ? { ...structuredClone(state.project), project: editor.form.value() }
-      : saveItem(state.project, editor.collection, editor.form.value(), editor.isNew ? null : editor.id);
+      : saveItem(state.project, editor.collection, keepUserType(before, editor.form.value()), editor.isNew ? null : editor.id);
     if (!editor.isProject) state.selected = editor.form.value().id;
     done();
     setProject(next);
@@ -681,9 +818,15 @@ function checkStep(t, labels, ready) {
         onEdit: editInPanel,
         onDelete: removeItem,
         onEditProject: () => editInPanel(PROJECT_META, null),
+        // A valve in a branch that may be a drain or vent (decision 2); a branch that still has
+        // something on it shows why it cannot be converted yet.
+        convertible: (id) => ['ok', 'inUse'].includes(branchAt(state.project, id).problem ?? 'ok'),
+        onConvert: openConvertDialog,
       })
       : renderFindings({
         findings: findings(), t, labels, sideDescriptions: sideDescriptionsOf(state.project), autoNumbered: autoNumberedOf(state.project),
+        imports: itemsOf(state.project, 'drawings').filter((d) => d.dexpi)
+          .map((d) => ({ id: d.id, number: labels[d.id] ?? d.id, name: d.dexpi.file.name, notes: d.dexpi.notes })),
         onFix: applyFix, onSelect: selectItem,
       }),
     canContinue: ready?.lototo.ready === true,

@@ -35,7 +35,7 @@ const TERMS = {
   'energySources.kind': 'energyKind',
 };
 
-export function renderDetails({ project, t, labels, collection, selected, editor, onSelectCollection, onSelectItem, onAdd, onEdit, onDelete, onEditProject }) {
+export function renderDetails({ project, t, labels, collection, selected, editor, onSelectCollection, onSelectItem, onAdd, onEdit, onDelete, onEditProject, convertible = () => false, onConvert = null }) {
   const nav = h('nav', { class: 'kinds', 'aria-label': t('ui.details.kinds') },
     h('ul', {},
       [PROJECT_META, ...EDITABLE_COLLECTIONS].map((c) => h('li', {},
@@ -49,7 +49,7 @@ export function renderDetails({ project, t, labels, collection, selected, editor
   return h('div', { class: 'details' }, nav,
     h('div', { class: 'details-main' }, editor ?? (collection === PROJECT_META
       ? projectMeta(project, t, onEditProject)
-      : table({ project, t, labels, collection, selected, onSelectItem, onAdd, onEdit, onDelete }))));
+      : table({ project, t, labels, collection, selected, onSelectItem, onAdd, onEdit, onDelete, convertible, onConvert }))));
 }
 
 // The form of an item being edited, shown in place of the table.
@@ -71,7 +71,7 @@ function projectMeta(project, t, onEditProject) {
       ['name', 'site', 'unit', 'outputLanguage'].map((f) => h('tr', {}, h('th', {}, t(`ui.field.${f}`)), h('td', {}, meta[f] ?? t('ui.none')))))));
 }
 
-function table({ project, t, labels, collection, selected, onSelectItem, onAdd, onEdit, onDelete }) {
+function table({ project, t, labels, collection, selected, onSelectItem, onAdd, onEdit, onDelete, convertible, onConvert }) {
   const columns = COLUMNS[collection];
   const items = itemsOf(project, collection);
   const iconButton = (name, label, cls, onclick) => h('button', { type: 'button', class: `icon-button ${cls}`, 'aria-label': label, title: label, onclick },
@@ -86,6 +86,9 @@ function table({ project, t, labels, collection, selected, onSelectItem, onAdd, 
     },
     columns.map((f) => h('td', {}, cell(collection, f, item, t, labels))),
     h('td', { class: 'actions' },
+      collection === 'valves' && onConvert && convertible(item.id)
+        ? h('button', { type: 'button', class: 'secondary small convert', onclick: (e) => { e.stopPropagation(); onConvert(item.id); } }, t('ui.branch.convert'))
+        : null,
       iconButton('edit', t('ui.editItem', { item: label }), 'secondary', (e) => { e.stopPropagation(); onEdit(collection, item.id); }),
       iconButton('trash', t('ui.deleteItem', { item: label }), 'danger', (e) => { e.stopPropagation(); onDelete(collection, item.id); })));
   });

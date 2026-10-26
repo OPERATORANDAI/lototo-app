@@ -8,7 +8,7 @@ import { fixFor } from './fixes.js';
 
 const SEVERITY_ICON = { error: 'cross', warning: 'warning', info: 'info' };
 
-export function renderFindings({ findings, t, labels, sideDescriptions, autoNumbered, onFix, onSelect }) {
+export function renderFindings({ findings, t, labels, sideDescriptions, autoNumbered, imports = [], onFix, onSelect }) {
   const line = (issue, context) => {
     const fix = fixFor(issue);
     return h('li', { class: `finding ${issue.severity}` },
@@ -50,8 +50,21 @@ export function renderFindings({ findings, t, labels, sideDescriptions, autoNumb
             : null);
       })));
 
+  // What a DEXPI import found at the time (CLAUDE.md step 7): a record, folded away; what affects
+  // safety is in the data and reported above for as long as it is not put right.
+  const reports = imports.map((report) => {
+    const count = (severity) => report.notes.filter((n) => n.severity === severity).length;
+    return h('details', { class: 'card import-report' },
+      h('summary', {}, t('ui.findings.importReport', {
+        number: report.number, name: report.name, errors: count('error'), warnings: count('warning'), infos: count('info'),
+      })),
+      h('p', { class: 'small muted' }, t('ui.findings.importNote')),
+      h('ul', { class: 'findings' }, report.notes.map((issue) => line(issue, {}))));
+  });
+
   return h('div', { class: 'findings-view' },
     project,
+    reports,
     equipment,
     h('p', { class: 'legend-text small' },
       h('strong', { class: 'sev-error' }, t('ui.severity.error')), ` ${t('ui.findings.legend.error')} · `,

@@ -273,7 +273,12 @@ test('drives, equipment without a project type, unknown elements and empty segme
   assert.deepEqual(notesOf(plant, 'W_DEXPI_EQUIPMENT_CLASS_UNKNOWN').map((n) => n.params), [{ dexpiClass: 'MagicBox', tag: null }]);
   assert.deepEqual([byRef(plant.items, 'G-1').kind, byRef(plant.items, 'G-1').element], ['unknown', 'Gadget']);
   assert.deepEqual(notesOf(plant, 'E_DEXPI_OPEN_END').map((n) => [n.refs[0], n.params.end]), [['S-2', 'both']]);
-  assert.deepEqual(notesOf(plant, 'E_DEXPI_ITEM_WITHOUT_ID').map((n) => [n.severity, n.refs[0], n.params.dexpiClass]), [['error', 'S-1', 'BallValve']]);
+  // An item without id keeps its place in the line under a reference of its own.
+  const withoutId = notesOf(plant, 'I_DEXPI_ITEM_WITHOUT_ID');
+  assert.deepEqual(withoutId.map((n) => [n.severity, n.params.dexpiClass]), [['info', 'BallValve']]);
+  assert.equal(byRef(plant.items, withoutId[0].refs[0]).kind, 'valve');
+  assert.deepEqual(plant.links.filter((l) => l.segment === 'S-1').map((l) => [l.from.ref, l.to.ref]),
+    [['V-1', 'G-1'], ['G-1', withoutId[0].refs[0]], [withoutId[0].refs[0], 'V-1']]);
   const notImported = Object.fromEntries(notesOf(plant, 'I_DEXPI_NOT_IMPORTED_NAMED').map((n) => [n.params.kind, n.params]));
   assert.deepEqual(notImported.equipmentParts, { kind: 'equipmentParts', count: 1, names: ['Mount'] });
   assert.deepEqual(notImported.unknownElements, { kind: 'unknownElements', count: 1, names: ['Mystery'] });

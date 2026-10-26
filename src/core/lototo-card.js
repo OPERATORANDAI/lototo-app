@@ -32,6 +32,7 @@ export function lototoCard(doc) {
     errors: of('error'),
     warnings: of('warning'),
     infos: of('info'),
+    dexpiValves: doc.dexpiValves ?? [],
     energies: [],
     rows: [],
   };
@@ -41,11 +42,12 @@ export function lototoCard(doc) {
   return card;
 }
 
-// Number of warnings the approver ticks off, including follow-up issues under a main issue.
+// Number of warnings the approver ticks off, including follow-up issues under a main issue and
+// each valve whose type from DEXPI is to be confirmed on site.
 export function warningCount(card) {
   return [...card.errors, ...card.warnings, ...card.infos]
     .flatMap((g) => [g.main, ...g.related])
-    .filter((i) => i.severity === 'warning').length;
+    .filter((i) => i.severity === 'warning').length + card.dexpiValves.length;
 }
 
 function energies(doc) {

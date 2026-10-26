@@ -104,7 +104,7 @@ test('a new item gets its id from the tag, or the drawing number', () => {
   assert.equal(newItemId(p, 'drawings', { number: '' }), 'PID');
 });
 
-test('a junction or line without tag gets the next free automatic number, marked as such', () => {
+test('an item without tag gets the next free automatic number, marked as such', () => {
   const p = loadExample();
   assert.equal(newItemId(p, 'junctions', {}), 'T-001');
   assert.equal(newItemId(p, 'junctions', { tag: '  ' }), 'T-001');
@@ -114,9 +114,15 @@ test('a junction or line without tag gets the next free automatic number, marked
   assert.equal(isAutoNumbered('junctions', { id: 'T-001' }), true);
   assert.equal(isAutoNumbered('junctions', { id: 'J-1', tag: 'TEE-1' }), false);
   assert.equal(isAutoNumbered('lines', { id: 'L-001', tag: '' }), true);
-  assert.equal(isAutoNumbered('valves', { id: 'HV-1' }), false);
-  // Other collections need a tag; they never get an automatic number.
-  assert.equal(newItemId(p, 'valves', {}), 'item');
+  assert.equal(isAutoNumbered('valves', { id: 'HV-1', tag: 'HV-1' }), false);
+  // Equipment, valves, blinds and terminals may be untagged too (e.g. after a DEXPI import).
+  assert.deepEqual(['equipment', 'valves', 'blinds', 'terminals'].map((c) => newItemId(p, c, {})), ['E-001', 'V-001', 'B-001', 'X-001']);
+  assert.equal(isAutoNumbered('valves', { id: 'V-001' }), true);
+  // Drains, vents, instruments and energy sources need a tag; they never get an automatic number.
+  for (const collection of ['drains', 'vents', 'instruments', 'energySources']) {
+    assert.equal(newItemId(p, collection, {}), 'item', collection);
+    assert.equal(isAutoNumbered(collection, { id: 'X' }), false, collection);
+  }
 });
 
 const upload = (suggestedNumber) => ({

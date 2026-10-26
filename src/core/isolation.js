@@ -44,7 +44,8 @@ export function generateIsolation(project, targetId, schema) {
   const { points, internal } = classifyIsolators(graph, walk, issues);
   const additionalEquipment = checkInsideNodes(graph, walk, targetId, issues);
   checkTerminals(graph, walk, issues);
-  checkUntagged(graph, walk, issues);
+  checkUntagged(graph, walk, targetId, points, internal, issues);
+  checkImported(graph, walk, points, issues);
   const { energySources, failOpenValves } = collectEnergySources(graph, walk, points, feeding, issues);
   const { sections, instruments } = buildSections(project, graph, walk, targetId, feeding, issues);
 
@@ -226,22 +227,54 @@ function checkTerminals(graph, walk, issues) {
   }
 }
 
-// A junction or line without a tag is not on the drawing under any name; the app shows it by its
-// automatic number (T-001, L-001). Each one within the envelope is a warning that says where it
-// sits, so it is identified on site and labelled temporarily before the LOTOTO is relied on.
-function checkUntagged(graph, walk, issues) {
-  for (const id of sorted(walk.inside)) {
-    const { kind, item } = graph.node(id);
-    if (kind !== 'junction' || !isBlank(item.tag)) continue;
+// An item without a tag is not on the drawing under any name; the app shows it by its automatic
+// number (T-001, V-001, ...). Within the envelope that is a warning that says where it sits, so it
+// is identified on site and labelled temporarily before the LOTOTO is relied on. An isolation
+// point or the target itself without a tag is an error: a lock and tag cannot go on something that
+// cannot be identified (CLAUDE.md step 7, decision of the user 2026-10-26). The DEXPI number of the
+// item on its line (C5) is given as a help to find it on the drawing.
+function checkUntagged(graph, walk, targetId, points, internal, issues) {
+  const location = (id) => {
     const edges = graph.edges(id);
-    issues.push(issue(WARNING, 'W_UNTAGGED_JUNCTION', [id], {
-      lines: sorted(new Set(edges.map((e) => e.line))),
-      between: sorted(new Set(edges.map((e) => e.neighbour))),
-    }));
+    return { lines: sorted(new Set(edges.map((e) => e.line))), between: sorted(new Set(edges.map((e) => e.neighbour))) };
+  };
+  if (isBlank(graph.node(targetId).item.tag)) issues.push(issue(ERROR, 'E_UNTAGGED_TARGET', [targetId], location(targetId)));
+  for (const { ref } of points) {
+    const { item } = graph.node(ref);
+    if (!isBlank(item.tag)) continue;
+    if (isBlank(item.sourceNumber)) issues.push(issue(ERROR, 'E_UNTAGGED_ISOLATION_POINT', [ref], location(ref)));
+    else issues.push(issue(ERROR, 'E_UNTAGGED_ISOLATION_POINT_NUMBERED', [ref], { ...location(ref), number: item.sourceNumber }));
+  }
+  const reachedTerminals = walk.terminalHits.map((hit) => hit.terminal);
+  for (const id of sorted(new Set([...walk.inside, ...internal, ...reachedTerminals]))) {
+    if (id === targetId) continue;
+    const { kind, item } = graph.node(id);
+    if (!isBlank(item.tag)) continue;
+    if (kind === 'junction') issues.push(issue(WARNING, 'W_UNTAGGED_JUNCTION', [id], location(id)));
+    else issues.push(issue(WARNING, 'W_UNTAGGED_ITEM', [id], location(id)));
   }
   for (const id of sorted(walk.envelopeLines)) {
     const line = graph.line(id);
     if (isBlank(line.tag)) issues.push(issue(WARNING, 'W_UNTAGGED_LINE', [id], { between: [line.from, line.to] }));
+  }
+}
+
+// What a DEXPI import derived and the user has not set: the type of each isolation valve is
+// confirmed on site, one tick box per valve (decision of the user 2026-10-26: no general "correct"
+// button, so the valves are never ticked off all at once); equipment whose DEXPI class has no
+// matching type is "other", and its energy sources are checked by hand.
+function checkImported(graph, walk, points, issues) {
+  for (const { ref, kind } of points) {
+    const { item } = graph.node(ref);
+    if (kind === 'valve' && item.typeFromDexpi === true) {
+      issues.push(issue(WARNING, 'W_VALVE_TYPE_FROM_DEXPI', [ref], { type: item.type, sourceType: item.sourceType ?? null }));
+    }
+  }
+  for (const id of sorted(walk.inside)) {
+    const { kind, item } = graph.node(id);
+    if (kind === 'equipment' && item.type === 'other' && !isBlank(item.sourceType)) {
+      issues.push(issue(WARNING, 'W_EQUIPMENT_TYPE_FROM_DEXPI', [id], { sourceType: item.sourceType }));
+    }
   }
 }
 

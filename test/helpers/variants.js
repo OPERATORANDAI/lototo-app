@@ -894,6 +894,110 @@ export const VARIANTS = [
       isolation: { ok: true, points: ['HV-101', 'HV-102'], errors: [], warnings: [], absent: ['W_UNTAGGED_LINE'] },
     },
   },
+  // ---------- Untagged items and data derived by a DEXPI import (CLAUDE.md step 7) ----------
+  {
+    id: 'M43', description: 'isolation valve without tag: error, with where it sits', target: 'P-101',
+    apply(p) { delete find(p, 'valves', 'HV-101').tag; },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-101', 'HV-102'], warnings: [],
+        errors: [{ code: 'E_UNTAGGED_ISOLATION_POINT', refs: ['HV-101'], params: { lines: ['L-102', 'L-103'], between: ['P-101', 'V-101'] } }],
+      },
+    },
+  },
+  {
+    id: 'M43b', description: 'isolation valve without tag, with its DEXPI number on the line: error naming that number', target: 'P-101',
+    apply(p) {
+      const hv101 = find(p, 'valves', 'HV-101');
+      delete hv101.tag;
+      hv101.sourceNumber = 'C5';
+    },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-101', 'HV-102'], warnings: [],
+        errors: [{ code: 'E_UNTAGGED_ISOLATION_POINT_NUMBERED', refs: ['HV-101'], params: { lines: ['L-102', 'L-103'], between: ['P-101', 'V-101'], number: 'C5' } }],
+      },
+    },
+  },
+  {
+    id: 'M43c', description: 'untagged blind as isolation point: error like a valve', target: 'P-101',
+    apply(p) {
+      find(p, 'lines', 'L-105').to = 'SB-1';
+      p.blinds.push({ id: 'SB-1', type: 'spectacle', drawing: DWG });
+      p.lines.push(line('L-120', 'SB-1', 'HV-102'));
+    },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-101', 'SB-1'],
+        errors: [{ code: 'E_UNTAGGED_ISOLATION_POINT', refs: ['SB-1'], params: { lines: ['L-105', 'L-120'], between: ['HV-102', 'NRV-101'] } }],
+      },
+    },
+  },
+  {
+    id: 'M43d', description: 'untagged check valve inside the envelope: warning with where it sits, LOTOTO usable', target: 'P-101',
+    apply(p) { delete find(p, 'valves', 'NRV-101').tag; },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-102'], errors: [],
+        warnings: [{ code: 'W_UNTAGGED_ITEM', refs: ['NRV-101'], params: { lines: ['L-104', 'L-105'], between: ['HV-102', 'P-101'] } }],
+      },
+    },
+  },
+  {
+    id: 'M43e', description: 'untagged target equipment: error', target: 'P-101',
+    apply(p) { delete find(p, 'equipment', 'P-101').tag; },
+    expect: {
+      isolation: {
+        ok: false, points: ['HV-101', 'HV-102'],
+        errors: [{ code: 'E_UNTAGGED_TARGET', refs: ['P-101'], params: { lines: ['L-103', 'L-104'], between: ['HV-101', 'NRV-101'] } }],
+      },
+    },
+  },
+  {
+    id: 'M43f', description: 'untagged valve outside the envelope: nothing on this LOTOTO', target: 'P-101',
+    apply(p) { delete find(p, 'valves', 'HV-105').tag; },
+    expect: { isolation: { ok: true, points: ['HV-101', 'HV-102'], errors: [], warnings: [], absent: ['E_UNTAGGED_ISOLATION_POINT', 'E_UNTAGGED_ISOLATION_POINT_NUMBERED', 'E_UNTAGGED_TARGET', 'W_UNTAGGED_ITEM'] } },
+  },
+  {
+    id: 'M44', description: 'open end from an import with unknown connection: structure error, blocks every LOTOTO', target: 'V-101',
+    apply(p) { find(p, 'terminals', 'BL-CWR').kind = 'unknown'; },
+    expect: { refused: ['E_TERMINAL_KIND_UNKNOWN'] },
+  },
+  {
+    id: 'M45', description: 'isolation valve with a type derived from DEXPI: warning to confirm on site, per valve', target: 'P-101',
+    apply(p) {
+      for (const id of ['HV-101', 'HV-102']) Object.assign(find(p, 'valves', id), { typeFromDexpi: true, sourceType: 'BallValve' });
+    },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-102'], errors: [],
+        warnings: [
+          { code: 'W_VALVE_TYPE_FROM_DEXPI', refs: ['HV-101'], params: { type: 'manual', sourceType: 'BallValve' } },
+          { code: 'W_VALVE_TYPE_FROM_DEXPI', refs: ['HV-102'], params: { type: 'manual', sourceType: 'BallValve' } },
+        ],
+      },
+    },
+  },
+  {
+    id: 'M45b', description: 'derived type on a valve that is not an isolation point: no confirmation asked', target: 'P-101',
+    apply(p) { Object.assign(find(p, 'valves', 'NRV-101'), { typeFromDexpi: true, sourceType: 'SwingCheckValve' }); },
+    expect: { isolation: { ok: true, points: ['HV-101', 'HV-102'], errors: [], warnings: [], absent: ['W_VALVE_TYPE_FROM_DEXPI'] } },
+  },
+  {
+    id: 'M46', description: 'equipment of a DEXPI class without a matching type: warning to check its energy sources', target: 'P-101',
+    apply(p) { Object.assign(find(p, 'equipment', 'P-101'), { type: 'other', sourceType: 'Centrifuge' }); },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-102'], errors: [],
+        warnings: [{ code: 'W_EQUIPMENT_TYPE_FROM_DEXPI', refs: ['P-101'], params: { sourceType: 'Centrifuge' } }],
+      },
+    },
+  },
+  {
+    id: 'M46b', description: 'equipment entered as other by hand (no DEXPI class): no warning', target: 'P-101',
+    apply(p) { find(p, 'equipment', 'P-101').type = 'other'; },
+    expect: { isolation: { ok: true, points: ['HV-101', 'HV-102'], errors: [], warnings: [], absent: ['W_EQUIPMENT_TYPE_FROM_DEXPI'] } },
+  },
 ];
 
 export const VARIANT_BY_ID = Object.fromEntries(VARIANTS.map((v) => [v.id, v]));

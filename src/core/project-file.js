@@ -53,26 +53,33 @@ export function checkProjectData(data, schema) {
   return data;
 }
 
-// Project -> text of the project file. With omitDrawingFiles the content of each drawing file is
-// left out; name, type, size and SHA-256 stay, so the input hash and any approval stay the same
-// (CLAUDE.md "Tekeningbestand").
+// Project -> text of the project file. With omitDrawingFiles the content of each drawing file and
+// DEXPI file is left out; name, type, size and SHA-256 stay, so the input hash and any approval
+// stay the same (CLAUDE.md "Tekeningbestand").
 export function serializeProject(project, { omitDrawingFiles = false } = {}) {
   const data = omitDrawingFiles ? withoutDrawingData(project) : project;
   return `${JSON.stringify(data, null, 2)}\n`;
 }
 
 export function hasDrawingData(project) {
-  return itemsOf(project, 'drawings').some((d) => typeof d.file?.data === 'string');
+  return itemsOf(project, 'drawings').some((d) => typeof d.file?.data === 'string' || typeof d.dexpi?.file?.data === 'string');
 }
 
 function withoutDrawingData(project) {
   if (!Array.isArray(project.drawings)) return project;
+  const withoutData = (file) => {
+    if (file === null || typeof file !== 'object' || !Object.hasOwn(file, 'data')) return file;
+    const { data, ...rest } = file;
+    return rest;
+  };
   return {
     ...project,
     drawings: project.drawings.map((d) => {
-      if (d.file === null || typeof d.file !== 'object' || !Object.hasOwn(d.file, 'data')) return d;
-      const { data, ...file } = d.file;
-      return { ...d, file };
+      if (d === null || typeof d !== 'object') return d;
+      const result = { ...d };
+      if ('file' in d) result.file = withoutData(d.file);
+      if (d.dexpi !== null && typeof d.dexpi === 'object' && 'file' in d.dexpi) result.dexpi = { ...d.dexpi, file: withoutData(d.dexpi.file) };
+      return result;
     }),
   };
 }

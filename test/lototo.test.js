@@ -367,3 +367,32 @@ test('an untagged junction or line is marked as not on the drawing, with a warni
   assert.match(line, /Niet-getagd onderdeel: L-104 \(automatisch nummer, niet op de tekening\), leiding tussen P-101 en NRV-101\./);
   assert.match(line, /3"-P-103, L-104 \(automatisch nummer, niet op de tekening\), P-101/);
 });
+
+test('an isolation point without tag is an error that says where to find it, with the DEXPI number', async () => {
+  const doc = await lototoFor('M43b');
+  assert.equal(doc.usable, false);
+  const nl = renderLototoMarkdown(doc, t.nl);
+  assert.match(nl, /Isolatiepunt HV-101 \(automatisch nummer, niet op de tekening\) heeft geen tag\. Op de tekening: leiding 3"-P-102 en 3"-P-103, C5 \(tussen P-101 en V-101\)\./);
+  const en = renderLototoMarkdown(doc, t.en);
+  assert.match(en, /Isolation point HV-101 \(automatic number, not on the drawing\) has no tag\. On the drawing: line 3"-P-102 and 3"-P-103, C5/);
+});
+
+test('valve types from DEXPI: own section with a tick box per valve, in both languages', async () => {
+  const doc = await lototoFor('M45');
+  assert.equal(doc.usable, true);
+  const nl = renderLototoMarkdown(doc, t.nl);
+  assert.match(nl, /## ⚠ Kleptype uit DEXPI – bevestig ter plaatse\n\nHet type van deze isolatiekleppen is afgeleid/);
+  assert.match(nl, /- \[ \] HV-101 — handafsluiter \(DEXPI: BallValve\)\n- \[ \] HV-102 — handafsluiter \(DEXPI: BallValve\)/);
+  assert.ok(!nl.includes('Kleptype uit DEXPI – bevestig ter plaatse: HV-101'), 'not repeated among the other warnings');
+  assert.match(renderLototoMarkdown(doc, t.en), /- \[ \] HV-101 — manual valve \(DEXPI: BallValve\)/);
+});
+
+test('the DEXPI file of a drawing is on the LOTOTO with its SHA-256', async () => {
+  const project = loadExample();
+  project.drawings[0].dexpi = {
+    file: { name: 'PID-101.xml', mediaType: 'application/xml', size: 10, sha256: 'b'.repeat(64) }, format: 'proteus', notes: [],
+  };
+  const doc = await generateLototo(project, 'P-101', schema, { generatedAt: AT });
+  assert.deepEqual(doc.drawings[0].dexpi, { name: 'PID-101.xml', sha256: 'b'.repeat(64), included: false });
+  assert.ok(renderLototoMarkdown(doc, t.nl).includes(`DEXPI-bestand PID-101.xml, SHA-256 ${'b'.repeat(64)} (niet in dit projectbestand)`));
+});

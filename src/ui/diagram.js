@@ -41,7 +41,8 @@ export function renderDiagram({ project, t, labels, highlight, selected, onSelec
   });
   const nodes = layout.nodes.map((n) => {
     const item = findItem(project, n.id)?.item ?? {};
-    const classes = ['node', n.kind, item.type ?? '',
+    // An open end whose connection is not known (from an import) stands out until it is chosen.
+    const classes = ['node', n.kind, item.type ?? '', n.kind === 'terminal' && item.kind === 'unknown' ? 'unknown-end' : '',
       highlight?.nodes.has(n.id) ? 'envelope' : '', highlight?.points.has(n.id) ? 'point' : '', selected === n.id ? 'selected' : '',
       pickable?.has(n.id) ? 'pickable' : '']
       .filter(Boolean).join(' ');

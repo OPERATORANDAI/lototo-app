@@ -2,8 +2,9 @@
 // SHA-256 over canonical JSON (object keys sorted, no whitespace). Generated documents are
 // excluded, so recording an approval does not change the hash. Array order is kept: any
 // change, including reordering, voids an approval (conservative, see CLAUDE.md).
-// Of an attached drawing file only its SHA-256 counts: renaming it or leaving the embedded copy
-// out of an export does not void an approval, another file does (CLAUDE.md).
+// Of an attached drawing file and an imported DEXPI file only the SHA-256 counts: renaming it or
+// leaving the embedded copy out of an export does not void an approval, another file does
+// (CLAUDE.md).
 import { compareStrings } from './order.js';
 
 export function canonicalJson(value) {
@@ -37,7 +38,13 @@ export async function inputHash(project) {
 function hashedInput(project) {
   const { documents, ...input } = project;
   if (!Array.isArray(input.drawings)) return input;
-  const fileOnlyHash = (d) =>
-    d?.file !== null && typeof d?.file === 'object' ? { ...d, file: { sha256: d.file.sha256 } } : d;
+  const onlyHash = (file) => (file !== null && typeof file === 'object' ? { sha256: file.sha256 } : file);
+  const fileOnlyHash = (d) => {
+    if (d === null || typeof d !== 'object') return d;
+    const result = { ...d };
+    if ('file' in d) result.file = onlyHash(d.file);
+    if (d.dexpi !== null && typeof d.dexpi === 'object' && 'file' in d.dexpi) result.dexpi = { ...d.dexpi, file: onlyHash(d.dexpi.file) };
+    return result;
+  };
   return { ...input, drawings: input.drawings.map(fileOnlyHash) };
 }

@@ -37,6 +37,11 @@ export function renderLototoCard({ doc, card, t }) {
         }))))))
       : null,
     card.warnings.length > 0 ? section(t('lototo.card.h.warnings'), card.warnings.map((g) => issueBox(g, x, 'warning'))) : null,
+    card.dexpiValves.length > 0
+      ? section(`⚠ ${t('lototo.h.dexpiValves')}`, h('div', { class: 'box issue warning dexpi-valves' },
+        h('div', {}, h('p', { class: 'note' }, t('lototo.dexpiValves.note')),
+          h('ul', { class: 'tick-list' }, card.dexpiValves.map((v) => h('li', {}, tick(), x.dexpiValveText(v)))))))
+      : null,
     infos(card, x, t),
     doc.refused ? null : section(t('lototo.card.h.sections'), h('p', { class: 'note' }, t('lototo.sections.explanation')), sectionsTable(doc, x, t)),
     card.status === 'unusable' ? section(t('lototo.card.h.analysis'), analysisTables(doc, x, t)) : null,
@@ -66,7 +71,10 @@ function headerGrid(doc, x, t) {
     })),
     d.file ? h('div', { class: 'file' },
       t(d.file.included ? 'lototo.card.drawingFile' : 'lototo.card.drawingFile.notIncluded', { name: d.file.name }), h('br'),
-      'SHA-256 ', h('span', { class: 'mono' }, d.file.sha256)) : null));
+      'SHA-256 ', h('span', { class: 'mono' }, d.file.sha256)) : null,
+    d.dexpi ? h('div', { class: 'file' },
+      t(d.dexpi.included ? 'lototo.card.dexpiFile' : 'lototo.card.dexpiFile.notIncluded', { name: d.dexpi.name }), h('br'),
+      'SHA-256 ', h('span', { class: 'mono' }, d.dexpi.sha256)) : null));
   const asBuilt = doc.drawings.length === 0 ? none : doc.drawings.map((d) => {
     const params = { number: d.number ?? d.id, by: d.asBuiltVerifiedBy || none, on: d.asBuiltVerifiedOn ? x.date(d.asBuiltVerifiedOn) : none };
     return h('div', { class: 'strong' }, t(doc.drawings.length > 1 ? 'lototo.card.asBuiltOf' : 'lototo.card.asBuilt', params));
@@ -285,7 +293,7 @@ function tryOutTable(card, x, t, energyIcon, energyName) {
 function approval(card, t) {
   return [
     h('p', { class: 'note' }, t('lototo.approval.text')),
-    card.warnings.length > 0 ? h('div', { class: 'approval-check' }, tick(), t('lototo.card.approval.warnings')) : null,
+    card.warnings.length + card.dexpiValves.length > 0 ? h('div', { class: 'approval-check' }, tick(), t('lototo.card.approval.warnings')) : null,
     h('div', { class: 'sign-grid' }, ['name', 'role', 'date', 'signature'].map((f) => h('div', {}, t(`lototo.card.approval.${f}`)))),
   ];
 }

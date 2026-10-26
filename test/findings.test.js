@@ -77,6 +77,20 @@ test('direct fixes: missing drawing data opens the field on the Documents screen
   assert.equal(fixFor({ code: 'E_NO_DRAIN', refs: ['L-105'] }), null);
 });
 
+test('direct fixes for what a DEXPI import leaves open: tag, connection, side, type', async () => {
+  const { fixFor } = await import('../src/ui/fixes.js');
+  assert.deepEqual(fixFor({ code: 'E_UNTAGGED_ISOLATION_POINT_NUMBERED', refs: ['V-003'], params: { number: 'C4' } }), { kind: 'addTag', item: 'V-003' });
+  assert.deepEqual(fixFor({ code: 'E_UNTAGGED_ISOLATION_POINT', refs: ['B-001'] }), { kind: 'addTag', item: 'B-001' });
+  assert.deepEqual(fixFor({ code: 'W_UNTAGGED_ITEM', refs: ['V-002'] }), { kind: 'addTag', item: 'V-002' });
+  assert.deepEqual(fixFor({ code: 'E_UNTAGGED_TARGET', refs: ['E-001'] }), { kind: 'addTag', collection: 'equipment', item: 'E-001' });
+  assert.deepEqual(fixFor({ code: 'E_TERMINAL_KIND_UNKNOWN', refs: ['X-003'] }), { kind: 'chooseConnection', collection: 'terminals', item: 'X-003', field: 'kind' });
+  assert.deepEqual(fixFor({ code: 'E_SIDE_REQUIRED', refs: ['47124'], params: { field: 'fromSide' } }), { kind: 'chooseSide', item: '47124', field: 'fromSide' });
+  assert.equal(fixFor({ code: 'E_SIDE_REQUIRED', refs: ['E-101'], params: { field: 'lototoOverrides.noDrain.side' } }), null);
+  assert.deepEqual(fixFor({ code: 'W_EQUIPMENT_TYPE_FROM_DEXPI', refs: ['X-1'] }), { kind: 'chooseType', collection: 'equipment', item: 'X-1', field: 'type' });
+  // Confirming a derived valve type is done on site, valve by valve: no button for it.
+  assert.equal(fixFor({ code: 'W_VALVE_TYPE_FROM_DEXPI', refs: ['HV-101'] }), null);
+});
+
 test('preliminary outcome per equipment for step 3: the same isolation points and energy sources', () => {
   const p101 = projectFindings(loadExample(), schema).equipment.find((e) => e.id === 'P-101');
   assert.deepEqual(p101.preview.isolationPoints, ['HV-101', 'HV-102']);

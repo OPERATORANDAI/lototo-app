@@ -76,8 +76,9 @@ function drawingRow(d, t, onEditDrawing, compact) {
   const complete = ['revision', 'revisionDate', 'asBuiltVerifiedBy', 'asBuiltVerifiedOn'].every((f) => String(d[f] ?? '').trim() !== '');
   const details = [
     complete ? t('ui.pid.asBuilt', { by: d.asBuiltVerifiedBy, on: formatDate(d.asBuiltVerifiedOn, language) }) : t('ui.pid.incomplete'),
-    d.file ? t('ui.pid.file', { name: d.file.name }) : t('ui.pid.noFile'),
-  ].join(' · ');
+    d.file ? t('ui.pid.file', { name: d.file.name }) : d.dexpi ? null : t('ui.pid.noFile'),
+    d.dexpi ? t('ui.pid.dexpi', { name: d.dexpi.file.name }) : null,
+  ].filter(Boolean).join(' · ');
   return h('li', { class: complete ? 'drawing ok' : 'drawing bad', title: compact ? details : null },
     icon(complete ? 'check' : 'warning'),
     h('div', { class: 'drawing-text' },
