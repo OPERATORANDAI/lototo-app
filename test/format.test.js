@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDate, formatDateTime } from '../src/core/format.js';
+import { formatBytes, formatDate, formatDateTime } from '../src/core/format.js';
 
 test('calendar dates: nl dd-mm-jjjj, en "d Mon yyyy"', () => {
   assert.equal(formatDate('2026-09-14', 'nl'), '14-09-2026');
@@ -26,4 +26,13 @@ test('a value that is not a date stays visible unchanged', () => {
 test('an unsupported language throws', () => {
   assert.throws(() => formatDate('2026-09-14', 'de'), /Unsupported language/);
   assert.throws(() => formatDateTime('2026-09-14T10:00:00Z', 'de', { timeZone: 'UTC' }), /Unsupported language/);
+});
+
+test('file sizes in decimal units, with the decimal sign of the language', () => {
+  assert.equal(formatBytes(850, 'nl'), '850 B');
+  assert.equal(formatBytes(14_321, 'nl'), '14 kB');
+  assert.equal(formatBytes(999_600, 'en'), '1.0 MB');
+  assert.equal(formatBytes(1_234_567, 'nl'), '1,2 MB');
+  assert.equal(formatBytes(1_234_567, 'en'), '1.2 MB');
+  assert.throws(() => formatBytes(1, 'de'), /Unsupported language/);
 });

@@ -27,7 +27,9 @@ gebruik ervan. De software wordt geleverd zonder enige garantie (zie [LICENSE](L
 - AI never decides isolation points.
 - Never fail silently: every unisolated path, unknown valve type or missing connection is
   reported explicitly.
-- Fully static (GitHub Pages), no backend. All plant data stays in the user's browser.
+- Fully static (GitHub Pages), no backend. All plant data stays in the user's browser: the
+  project is saved in that browser (IndexedDB) and can be exported and opened as a JSON project
+  file. Browser storage is per browser and per computer; export the project to keep or share it.
 
 ## Development
 

@@ -1,17 +1,21 @@
 // Application shell: one screen with a step bar (Documenten → Controleren → LOTOTO maken) and a
-// work area of screen height (CLAUDE.md "Interface"). Project data lives only in this page
-// (saving follows in step 6) and never leaves the browser; an uploaded drawing is only read here.
+// work area of screen height (CLAUDE.md "Interface"). The project is saved in this browser
+// (IndexedDB) after every change and can be exported and opened as a JSON file; plant data never
+// leaves the browser, and an uploaded drawing is only read here.
 import { base64ToBytes, describeUpload, verifyDrawingFiles } from '../core/drawing-file.js';
 import {
   COLLECTION_DEFS, EditError, deleteItem, drawingDraft, drawingDraftFor, emptyProject, findItem, isAutoNumbered, newItemId,
   saveItem,
 } from '../core/edit.js';
 import { projectFindings } from '../core/findings.js';
-import { formatDateTime } from '../core/format.js';
+import { formatBytes, formatDateTime } from '../core/format.js';
 import { autoNumberedOf, generateLototo, labelsOf, sideDescriptionsOf } from '../core/lototo.js';
 import { lototoCard, warningCount } from '../core/lototo-card.js';
-import { renderLototoMarkdown } from '../core/lototo-render.js';
+import { formatIssue, renderLototoMarkdown } from '../core/lototo-render.js';
 import { itemsOf } from '../core/model.js';
+import {
+  ProjectFileError, checkProjectData, hasDrawingData, parseProjectFile, projectFileName, serializeProject,
+} from '../core/project-file.js';
 import { outputReadiness } from '../core/readiness.js';
 import { SUPPORTED_LANGUAGES, createTranslator, pickLanguage } from '../i18n/i18n.js';
 import { renderCheckView } from './check-view.js';
@@ -26,6 +30,7 @@ import { renderLototoCard } from './lototo-card.js';
 import { renderChooseEquipment, renderLototoCardStep } from './lototo-step.js';
 import { drawingViewer, renderPidEntry } from './pid-entry.js';
 import { loadResources } from './resources.js';
+import { openProjectStore } from './storage.js';
 
 const LANGUAGE_KEY = 'lototo.uiLanguage';
 // Only used when the texts themselves could not be loaded.
@@ -57,6 +62,14 @@ const state = {
   lototo: { target: null, outputLanguage: 'nl', doc: null, view: 'choose', making: false },
 };
 
+// Browser storage of the project. status: 'loading' | 'saving' | 'saved' and the problems
+// 'unavailable', 'readFailed', 'invalid' (stored project does not open), 'writeFailed', 'conflict'.
+// dirty: a change that is not saved yet. stored/problem: the stored project that did not open and why.
+const storage = { store: null, status: 'loading', reason: null, dirty: false, stored: null, problem: null };
+// No saving at all while one of these lasts; after 'writeFailed' the next change tries again.
+const SAVING_STOPPED = new Set(['unavailable', 'readFailed', 'invalid', 'conflict']);
+const STORAGE_PROBLEMS = new Set([...SAVING_STOPPED, 'writeFailed']);
+
 const tr = (language) => (translators[language] ??= createTranslator({ messages: res.messages[language], glossary: res.glossary, language }));
 const ui = () => tr(state.uiLanguage);
 
@@ -66,6 +79,15 @@ const fileInput = h('input', {
     const file = e.target.files[0];
     e.target.value = '';
     if (file) handleFile(file).catch(showFatal);
+  },
+});
+
+const projectInput = h('input', {
+  type: 'file', accept: '.json,application/json', hidden: true,
+  onchange: (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (file) openProjectFile(file).catch(showFatal);
   },
 });
 
@@ -86,8 +108,9 @@ function writeLanguage(language) {
   }
 }
 
-function setProject(project) {
+function setProject(project, { persist = true, force = false } = {}) {
   state.project = project;
+  if (persist) saveProject(project, { force });
   // A LOTOTO always reflects the current input: any change sends step 3 back to the choice.
   state.lototo = { ...state.lototo, doc: null, view: 'choose', making: false };
   if (!project.equipment?.some((e) => e.id === state.lototo.target)) state.lototo.target = null;
@@ -134,6 +157,168 @@ function drawingUrl(file) {
     drawingUrls.set(file.sha256, bytes ? URL.createObjectURL(new Blob([bytes], { type: file.mediaType })) : null);
   }
   return drawingUrls.get(file.sha256);
+}
+
+// ---------- saving, export and import (CLAUDE.md step 6) ----------
+
+// The stored project, or null to start with the example. A stored project that cannot be read or
+// does not open is never overwritten without the user choosing so.
+async function openStoredProject() {
+  try {
+    storage.store = await openProjectStore();
+  } catch (error) {
+    setStorage('unavailable', error.reason);
+    return null;
+  }
+  let record;
+  try {
+    record = await storage.store.load();
+  } catch (error) {
+    setStorage('readFailed', error.reason);
+    return null;
+  }
+  if (!record) return null;
+  try {
+    const project = checkProjectData(record.project, res.schema);
+    setStorage('saved');
+    return project;
+  } catch (error) {
+    if (!(error instanceof ProjectFileError)) throw error;
+    storage.stored = record.project;
+    storage.problem = projectFileProblem(error, ui()('ui.storage.storedName'), ui());
+    setStorage('invalid');
+    return null;
+  }
+}
+
+// Saves run one after another; when changes come in while a save runs, only the latest is saved.
+let saving = null;
+let pendingSave = null;
+function saveProject(project, { force = false } = {}) {
+  storage.dirty = true;
+  if (!storage.store || SAVING_STOPPED.has(storage.status)) return;
+  pendingSave = { project, force: force || pendingSave?.force === true };
+  saving ??= (async () => {
+    while (pendingSave) {
+      const next = pendingSave;
+      pendingSave = null;
+      setStorage('saving');
+      try {
+        await storage.store.save(next.project, { force: next.force });
+        storage.dirty = pendingSave !== null;
+        setStorage('saved');
+      } catch (error) {
+        pendingSave = null;
+        setStorage(error.code === 'conflict' ? 'conflict' : 'writeFailed', error.reason);
+      }
+    }
+    saving = null;
+  })();
+}
+
+// Updates the status in the header in place; a new problem opens the explanation once.
+function setStorage(status, reason = null) {
+  const wasProblem = STORAGE_PROBLEMS.has(storage.status);
+  storage.status = status;
+  storage.reason = reason;
+  document.querySelector('.storage-badge')?.replaceWith(storageBadge(ui()));
+  if (STORAGE_PROBLEMS.has(status) && !wasProblem && state.project) openStorageDialog();
+}
+
+function storageBadge(t) {
+  if (STORAGE_PROBLEMS.has(storage.status)) {
+    return h('button', { type: 'button', class: 'badge bad storage-badge', onclick: openStorageDialog },
+      icon('warning', { size: 14 }), t('ui.storage.badge.notSaved'));
+  }
+  return h('span', { class: `badge storage-badge ${storage.status}`, title: t('ui.storage.savedTitle'), role: 'status' },
+    t(`ui.storage.badge.${storage.status}`));
+}
+
+function openStorageDialog() {
+  const t = ui();
+  const { status, reason, stored, problem } = storage;
+  if (!STORAGE_PROBLEMS.has(status)) return;
+  showDialog(t('ui.storage.title'), [
+    problem ? h('div', {}, problem.map((line) => h('p', {}, line))) : null,
+    h('p', {}, t(`ui.storage.${status}`, { reason: reason ?? t('ui.storage.noReason') })),
+  ], [
+    stored ? { label: t('ui.storage.exportStored'), secondary: true, onclick: () => downloadText(serializeProject(stored), projectFileName(stored), 'application/json') } : null,
+    { label: t('ui.menu.export'), secondary: true, onclick: openExportDialog },
+    status === 'conflict' ? { label: t('ui.storage.reload'), onclick: () => window.location.reload() } : null,
+  ]);
+}
+
+function openExportDialog() {
+  const t = ui();
+  const project = state.project;
+  const withDrawing = hasDrawingData(project);
+  const omit = h('input', { type: 'checkbox', onchange: () => update() });
+  const fileLine = h('p', { class: 'muted' });
+  const text = () => serializeProject(project, { omitDrawingFiles: omit.checked });
+  const update = () => {
+    fileLine.textContent = t('ui.export.file', {
+      name: projectFileName(project), size: formatBytes(new Blob([text()]).size, state.uiLanguage),
+    });
+  };
+  update();
+  showDialog(t('ui.export.title'), [
+    h('p', {}, t('ui.export.text')),
+    withDrawing ? h('label', { class: 'check-option' }, omit, h('span', {}, t('ui.export.omitDrawing'),
+      h('span', { class: 'small muted block' }, t('ui.export.omitDrawingNote')))) : null,
+    fileLine,
+  ], [{ label: t('ui.export.button'), onclick: () => downloadText(text(), projectFileName(project), 'application/json') }]);
+}
+
+async function openProjectFile(file) {
+  const t = ui();
+  let project;
+  try {
+    project = parseProjectFile(await file.text(), res.schema);
+  } catch (error) {
+    const lines = error instanceof ProjectFileError
+      ? projectFileProblem(error, file.name, t)
+      : [t('ui.import.readError', { name: file.name, message: error.message })];
+    showDialog(t('ui.import.title'), lines.map((line) => h('p', {}, line)), []);
+    return;
+  }
+  if (!replaceProject(project)) return;
+  state.notice = { kind: 'info', text: t('ui.import.done', { project: project.project?.name ?? '', name: file.name }) };
+  render();
+}
+
+// Why a project file (or the stored project) does not open, as lines of text.
+function projectFileProblem(error, name, t) {
+  if (error.code !== 'schema') return [t(`ui.import.${error.code}`, { name, ...error.params })];
+  return [
+    t('ui.import.schema', { name }),
+    ...error.params.issues.map((issue) => `• ${formatIssue(issue, { labels: {} }, t).message}`),
+    error.params.more > 0 ? t('ui.import.more', { n: error.params.more }) : null,
+  ].filter(Boolean);
+}
+
+// A modal message with a Close button and optional actions: [{ label, onclick, secondary }].
+function showDialog(title, body, actions) {
+  const t = ui();
+  const dialog = h('dialog', { class: 'editor message' },
+    h('h2', {}, title),
+    body,
+    h('div', { class: 'dialog-actions' },
+      h('button', { type: 'button', class: 'secondary', onclick: () => dialog.close() }, t('ui.close')),
+      actions.filter(Boolean).map((a) => h('button', {
+        type: 'button', class: a.secondary ? 'secondary' : null, onclick: () => { dialog.close(); a.onclick(); },
+      }, a.label))));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function downloadText(text, name, type) {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  const link = h('a', { href: url, download: name, hidden: true });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---------- drawing data on the Documents screen ----------
@@ -340,15 +525,20 @@ function selectItem(collection, id) {
   render();
 }
 
+// Returns whether the user went ahead. Replacing is the user's choice, also over a stored project
+// that could not be read or did not open.
 function replaceProject(project) {
-  if (!window.confirm(ui()('ui.confirmReplace'))) return;
+  if (!window.confirm(ui()('ui.confirmReplace'))) return false;
+  const force = storage.status === 'readFailed' || storage.status === 'invalid';
+  if (force) Object.assign(storage, { status: 'saving', stored: null, problem: null });
   closePidEntry();
   state.notice = null;
   state.step = 'documents';
   state.selected = null;
   state.editing = null;
   state.checkView = 'schema';
-  setProject(project);
+  setProject(project, { force });
+  return true;
 }
 
 async function generate(target) {
@@ -366,12 +556,7 @@ function downloadMarkdown() {
   const { doc, outputLanguage } = state.lototo;
   const text = renderLototoMarkdown(doc, tr(outputLanguage));
   const name = String(labelsOf(state.project)[doc.target.id] ?? doc.target.id).replace(/[^A-Za-z0-9_.-]+/g, '-');
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
-  const link = h('a', { href: url, download: `LOTOTO-${name}.md`, hidden: true });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadText(text, `LOTOTO-${name}.md`, 'text/markdown');
 }
 
 // Open forms are rebuilt in the new language with what has been typed so far.
@@ -410,13 +595,24 @@ function header(t, ready) {
     h('details', { class: 'menu' },
       h('summary', {}, t('ui.projectMenu')),
       h('div', { class: 'menu-items' },
-        h('button', { type: 'button', class: 'secondary', onclick: openProjectDialog }, t('ui.projectMeta')),
-        h('button', { type: 'button', class: 'secondary', onclick: () => replaceProject(emptyProject(t('ui.newProjectName'))) }, t('ui.newProject')),
-        h('button', { type: 'button', class: 'secondary', onclick: () => replaceProject(structuredClone(res.example)) }, t('ui.loadExample')))),
-    h('span', { class: 'badge warn', title: t('ui.notSaved') }, t('ui.notSavedBadge')),
+        menuButton(t('ui.projectMeta'), openProjectDialog),
+        menuButton(t('ui.menu.export'), openExportDialog),
+        menuButton(t('ui.menu.import'), () => projectInput.click()),
+        h('hr'),
+        menuButton(t('ui.newProject'), () => replaceProject(emptyProject(t('ui.newProjectName')))),
+        menuButton(t('ui.loadExample'), () => replaceProject(structuredClone(res.example))))),
+    storageBadge(t),
     h('label', { class: 'language' }, t('ui.language'),
       h('select', { onchange: (e) => setLanguage(e.target.value) },
         SUPPORTED_LANGUAGES.map((lang) => h('option', { value: lang, selected: lang === state.uiLanguage }, lang.toUpperCase())))));
+}
+
+// A menu choice closes the menu first, also when it only opens a dialog.
+function menuButton(label, action) {
+  return h('button', {
+    type: 'button', class: 'secondary',
+    onclick: (e) => { e.currentTarget.closest('details').open = false; action(); },
+  }, label);
 }
 
 function noticeBanner(t) {
@@ -545,7 +741,8 @@ function render() {
       header(t, ready?.lototo.ready === true),
       work,
       h('footer', { class: 'disclaimer' }, t('ui.disclaimer')),
-      fileInput);
+      fileInput,
+      projectInput);
     if (state.step === 'documents' && state.pidEntry?.focus) {
       state.pidEntry.form.focus(state.pidEntry.focus);
       state.pidEntry.focus = null;
@@ -570,7 +767,16 @@ async function main() {
   res = await loadResources();
   state.uiLanguage = readLanguage() ?? pickLanguage(navigator.languages);
   state.lototo.outputLanguage = res.example.project?.outputLanguage ?? state.uiLanguage;
-  setProject(structuredClone(res.example));
+  // The example is saved straight away when nothing is stored yet; a stored project that did
+  // not open stays as it is.
+  const stored = await openStoredProject();
+  setProject(stored ?? structuredClone(res.example), { persist: stored === null && storage.status === 'loading' });
+  if (STORAGE_PROBLEMS.has(storage.status)) openStorageDialog();
 }
+
+// Leaving the page with a change that is not saved asks first (the browser's own question).
+window.addEventListener('beforeunload', (event) => {
+  if (storage.dirty) event.preventDefault();
+});
 
 main().catch(showFatal);

@@ -120,6 +120,14 @@ details.menu summary::after { content: " ▾"; }
 .badge.warn { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-line); }
 .badge.required { background: var(--error-bg); color: var(--danger-text); border-color: var(--error-line); }
 .badge.sop { background: var(--sop-bg); color: var(--sop); border-color: var(--sop-line); }
+.badge.saved { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+button.badge { min-height: 0; gap: 0.3rem; }
+.badge.bad { background: var(--error-bg); color: var(--danger-text); border-color: var(--error-line); }
+.menu-items hr { width: 100%; border: none; border-top: 1px solid var(--line); margin: 0.1rem 0; }
+dialog.message p { margin: 0 0 0.6rem; }
+.check-option { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0.4rem 0 0.8rem; cursor: pointer; }
+.check-option input { margin-top: 0.3rem; flex: none; }
+.block { display: block; }
 label.language { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; color: var(--muted); }
 
 /* ---------- shared blocks ---------- */

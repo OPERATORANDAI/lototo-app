@@ -339,13 +339,18 @@ class Renderer {
   issueMessage(issue) {
     const params = { refs: this.refs(issue.refs) };
     for (const [key, value] of Object.entries(issue.params ?? {})) params[key] = this.param(key, value, issue.code);
+    // A schema problem names the place in the file as a JSON pointer, with the property concerned.
+    if (issue.code === 'E_SCHEMA') {
+      const { path = '', property } = issue.params ?? {};
+      params.path = `${path}${property === undefined ? '' : `/${property}`}` || '/';
+    }
     return this.t(`issue.${issue.code}`, params);
   }
 
   param(key, value, code) {
     const { t } = this;
     if (value === null || value === undefined) return t('lototo.none');
-    if (key === 'path') return this.path(value);
+    if (key === 'path' && Array.isArray(value)) return this.path(value);
     // Where an untagged item sits: "HV-102 en NRV-101"; parts of one line number are named once.
     if (key === 'between' || key === 'lines') return this.list([...new Set(value.map((id) => this.label(id)))]);
     if (key === 'overrides') return value.map((o) => `${o.method} (${o.by}, ${this.date(o.on)})`).join('; ');

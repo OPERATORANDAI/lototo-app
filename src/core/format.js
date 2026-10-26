@@ -39,3 +39,13 @@ export function formatDateTime(value, language, { timeZone } = {}) {
 function pad(n) {
   return String(n).padStart(2, '0');
 }
+
+// File size in decimal units: nl "14 kB", "1,2 MB"; en "1.2 MB".
+export function formatBytes(bytes, language) {
+  if (language !== 'nl' && language !== 'en') throw new Error(`Unsupported language: ${language}`);
+  if (bytes < 1000) return `${bytes} B`;
+  const kilobytes = Math.round(bytes / 1000);
+  if (kilobytes < 1000) return `${kilobytes} kB`;
+  const megabytes = (bytes / 1e6).toFixed(1);
+  return `${language === 'nl' ? megabytes.replace('.', ',') : megabytes} MB`;
+}

@@ -312,7 +312,7 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      tekst "ter plaatse identificeren en tijdelijk labelen". Bij Controleren opent "Tag invullen"
      het formulier met de cursor in het tagveld. Varianten M42…M42d.
    - Het controlepaneel toont live `validateProject` en de volledigheidsmeter.
-   - Wijzigingen worden nog niet bewaard (stap 6); de UI meldt dat zichtbaar.
+   - Wijzigingen worden bewaard in de browser (stap 6); de bovenbalk toont of dat gelukt is.
    Herziening van de interface (akkoord gebruiker 2026-10-25), zie "Interface" hieronder:
    - 5a. Vastleggen en kernfuncties zonder UI: tekeningbestand in het schema, invoerhash,
      bestandscontrole, gereed-status, sectiegrenzen, zijdenamen, datumnotatie.
@@ -356,7 +356,26 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
        fouten en de analysetabellen, zonder stappen en zonder goedkeuringsblok.
      - Zinnen komen uit dezelfde renderer als de Markdown-export (`lototoText`); de kaart is
        papier (licht, ook in donkere modus) en afdrukken toont alleen de kaart op A4.
-6. IndexedDB + JSON-export/import (tekening standaard mee, vinkje "tekening weglaten")
+6. IndexedDB + JSON-export/import (tekening standaard mee, vinkje "tekening weglaten") (klaar).
+   Keuzes:
+   - Eén project per browser, na elke wijziging automatisch opgeslagen in IndexedDB
+     (`src/ui/storage.js`). De bovenbalk toont "Opgeslagen in deze browser" of rood "Niet
+     opgeslagen" met uitleg (opslaan niet mogelijk, mislukt, gewijzigd in ander tabblad, opgeslagen
+     project opent niet). Nooit stil: een nieuw probleem opent de uitleg; verlaten van de pagina
+     met niet-opgeslagen wijzigingen vraagt eerst bevestiging.
+   - Twee tabbladen: elke opslag controleert een volgnummer; heeft een ander tabblad intussen
+     opgeslagen, dan slaat dit tabblad niets meer op (niet overschrijven) en vraagt om herladen.
+   - Een opgeslagen project dat niet leesbaar is of niet aan het schema voldoet, wordt **niet**
+     overschreven: de voorbeeldunit wordt getoond, de opgeslagen versie is te exporteren, en pas
+     een bewuste keuze (openen, nieuw project, voorbeeldunit) vervangt het.
+   - Menu Project: "Exporteren als bestand…" (dialoog met vinkje "Tekening weglaten (kleiner
+     bestand)" en de bestandsgrootte; naam `<project>-<datum>.json`) en "Openen uit bestand…".
+     Vervangen vraagt altijd eerst bevestiging.
+   - Openen neemt alleen een bestand dat aan `schema/project.schema.json` voldoet
+     (`src/core/project-file.js`, getest). Geen JSON, geen projectbestand, andere schemaversie of
+     schemafouten → geweigerd met de reden (maximaal vijf schemafouten, de rest geteld); het
+     huidige project blijft staan. Onvolledig werk dat aan het schema voldoet, opent wel;
+     Controleren meldt wat ontbreekt.
 7. DEXPI-import
 8. Service worker (de printweergave is naar 5d verplaatst)
 
@@ -409,6 +428,7 @@ basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
 - Dubbele afsluiting met tussenaftap (double block & bleed) op basis van medium/druk uit HMB.
 - Nozzles per aansluiting (verfijning van de zijden uit beslissing 5).
 - Afvinken van warnings bij goedkeuring vastleggen in het projectbestand.
+- Meerdere projecten per browser (nu één project; wisselen via exporteren en openen).
 - **Opheffen van de LOTOTO** (vrijgave na het werk), in deze volgorde: alle persoonlijke sloten
   verwijderd → vents en aftappen sluiten → isolatiepunten openen in de juiste volgorde → breaker
   in → bedieningsschakelaar controleren.
