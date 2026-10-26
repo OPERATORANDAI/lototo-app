@@ -72,6 +72,8 @@ test('direct fixes: missing drawing data opens the field on the Documents screen
   assert.deepEqual(fixFor({ code: 'E_NO_PID', refs: [] }), { kind: 'addPid' });
   assert.deepEqual(fixFor({ code: 'E_DRAWING_FILE_MISMATCH', refs: ['PID-101'] }), { kind: 'replaceFile', drawing: 'PID-101' });
   assert.equal(fixFor({ code: 'E_INVALID_DATE', refs: ['HV-102'], params: { field: 'isolationOverride.on' } }), null);
+  assert.deepEqual(fixFor({ code: 'W_UNTAGGED_JUNCTION', refs: ['T-001'] }), { kind: 'addTag', collection: 'junctions', item: 'T-001' });
+  assert.deepEqual(fixFor({ code: 'W_UNTAGGED_LINE', refs: ['L-104'] }), { kind: 'addTag', collection: 'lines', item: 'L-104' });
   assert.equal(fixFor({ code: 'E_NO_DRAIN', refs: ['L-105'] }), null);
 });
 

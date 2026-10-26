@@ -15,7 +15,8 @@ function matches(actual, expected) {
     actual.code === expected.code &&
     isDeepStrictEqual(actual.refs, expected.refs) &&
     (expected.path === undefined || isDeepStrictEqual(actual.params?.path, expected.path)) &&
-    (expected.section === undefined || actual.params?.section === expected.section)
+    (expected.section === undefined || actual.params?.section === expected.section) &&
+    (expected.params === undefined || isDeepStrictEqual(actual.params, expected.params))
   );
 }
 
@@ -120,6 +121,8 @@ for (const variant of VARIANTS) {
     assertExactErrors(result, expected.errors);
     assertContains(ofSeverity(result, 'warning'), expected.warnings, 'warnings');
     assertContains(ofSeverity(result, 'info'), expected.infos, 'infos');
+    for (const code of expected.absent ?? []) assert.ok(!result.issues.some((i) => i.code === code), `unexpected ${code}
+${show(result)}`);
     if (expected.energySources) assert.deepEqual(result.energySources, expected.energySources);
     if (expected.failOpenValves) assert.deepEqual(result.failOpenValves, expected.failOpenValves);
     if (expected.sections) assert.deepEqual(result.sections.map((s) => s.members), expected.sections);

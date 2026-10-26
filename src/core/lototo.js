@@ -4,6 +4,7 @@
 // Status is always CONCEPT; approval is tracked separately against the input hash.
 import { layersNotIncluded, LAYERS_USED } from './completeness.js';
 import { verifyDrawingFiles } from './drawing-file.js';
+import { AUTO_NUMBER_PREFIX, isAutoNumbered } from './edit.js';
 import { inputHash as computeInputHash } from './hash.js';
 import { generateIsolation } from './isolation.js';
 import { hasErrors, sortIssues } from './issues.js';
@@ -46,6 +47,7 @@ export function buildLototo(project, isolation, { generatedAt, inputHash }) {
     generatedAt,
     inputHash,
     labels: labelsOf(project),
+    autoNumbered: autoNumberedOf(project),
     sideDescriptions: sideDescriptionsOf(project),
     drawings: isolation.refused ? itemsOf(project, 'drawings').map(drawingSummary) : isolation.drawings,
     layers: { used: [...LAYERS_USED.lototo], notIncluded: layersNotIncluded(project, 'lototo') },
@@ -250,6 +252,14 @@ export function labelsOf(project) {
     }
   }
   return labels;
+}
+
+// Ids shown by their automatic number because the item has no tag (T-001, L-001): the LOTOTO
+// marks them as not on the drawing.
+export function autoNumberedOf(project) {
+  return Object.keys(AUTO_NUMBER_PREFIX)
+    .flatMap((collection) => itemsOf(project, collection).filter((item) => isAutoNumbered(collection, item)).map((item) => item.id))
+    .sort(compareStrings);
 }
 
 // Description per equipment side ("<equipment>#<side>"), the fallback name of a side whose id

@@ -16,8 +16,8 @@ export function lototoText(doc, t, { timeZone } = {}) {
 }
 
 // One issue as plain text, e.g. for the live check panel of the editor.
-export function formatIssue(issue, { labels, sections = [], sideDescriptions = {} }, t) {
-  const r = new Renderer({ labels, sections, sideDescriptions }, t);
+export function formatIssue(issue, { labels, sections = [], sideDescriptions = {}, autoNumbered = [] }, t) {
+  const r = new Renderer({ labels, sections, sideDescriptions, autoNumbered }, t);
   return { severity: t(`term.severity.${issue.severity}`), message: r.issueMessage(issue) };
 }
 
@@ -26,6 +26,7 @@ class Renderer {
     this.doc = doc;
     this.t = t;
     this.timeZone = timeZone;
+    this.autoNumbered = new Set(doc.autoNumbered ?? []);
     this.out = [];
   }
 
@@ -345,6 +346,8 @@ class Renderer {
     const { t } = this;
     if (value === null || value === undefined) return t('lototo.none');
     if (key === 'path') return this.path(value);
+    // Where an untagged item sits: "HV-102 en NRV-101"; parts of one line number are named once.
+    if (key === 'between' || key === 'lines') return this.list([...new Set(value.map((id) => this.label(id)))]);
     if (key === 'overrides') return value.map((o) => `${o.method} (${o.by}, ${this.date(o.on)})`).join('; ');
     if (Array.isArray(value)) return value.map((v) => this.param(key, v, code)).join(', ');
     if (typeof value !== 'string') return String(value);
@@ -362,10 +365,12 @@ class Renderer {
     return refs.map((id) => this.label(id)).join(', ');
   }
 
-  // Section member "<equipment>#<side>" is shown as "<tag> (<side name>)".
+  // Section member "<equipment>#<side>" is shown as "<tag> (<side name>)"; an automatic number
+  // is marked as not on the drawing, wherever it appears.
   label(id) {
     const [base, side] = id.split('#');
     const name = this.doc.labels[base] ?? base;
+    if (this.autoNumbered.has(base)) return this.t('lototo.autoNumber', { id: name });
     return side === undefined ? name : `${name} (${this.sideName(base, side)})`;
   }
 
@@ -376,8 +381,9 @@ class Renderer {
     return this.doc.sideDescriptions?.[`${equipment}#${side}`] ?? `${t('term.side')} ${side}`;
   }
 
+  // Parts of one line number (split by a junction) are named once.
   members(ids) {
-    return ids.map((id) => this.label(id)).join(', ');
+    return [...new Set(ids.map((id) => this.label(id)))].join(', ');
   }
 
   sectionMembers(section) {

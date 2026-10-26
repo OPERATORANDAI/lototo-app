@@ -7,7 +7,8 @@
 // expect.isolation  expected isolation result for `target` (test/isolation.test.js):
 //                   ok, isolation points, errors (exact set), warnings and infos (at least
 //                   these), optionally energySources. An issue may also pin params.path or
-//                   params.section. Section refs are the sorted section members: line and node
+//                   params.section, or all its params; `absent` lists codes that must not
+//                   occur. Section refs are the sorted section members: line and node
 //                   ids, and "<equipment>#<side>" for an equipment side.
 
 import { bytesToBase64 } from '../../src/core/drawing-file.js';
@@ -42,6 +43,14 @@ const DISCHARGE_SECTION = ['L-105'];
 const E101_PROCESS_SECTION = ['E-101#process', 'L-106', 'L-107'];
 const E101_CW_SECTION = ['E-101#cooling-water', 'L-110', 'L-111'];
 const V101_SECTION = ['L-101', 'L-102', 'V-101'];
+
+// Junction T-001 splits the discharge line L-105 (NRV-101 -> HV-102); both parts keep its line
+// number, and the drain and vent stay on the first part.
+function splitDischargeLine(p, { tag }) {
+  p.junctions.push({ id: 'T-001', ...(tag && { tag }), drawing: DWG });
+  find(p, 'lines', 'L-105').to = 'T-001';
+  p.lines.push(line('L-113', 'T-001', 'HV-102', { tag: '2"-P-105' }));
+}
 
 // PSV-101 on V-101 without inlet block valve, discharging to the flare header or atmosphere.
 function addReliefValve(p, { outletValve, outletDrainVent, toAtmosphere }) {
@@ -848,6 +857,41 @@ export const VARIANTS = [
         ok: false, points: ['HV-201', 'HV-202'], warnings: [],
         errors: [{ code: 'E_NO_ENERGY_SOURCE', refs: ['H-201'] }],
       },
+    },
+  },
+  {
+    id: 'M42', description: 'untagged junction in the discharge line: warning with its location', target: 'P-101',
+    apply(p) { splitDischargeLine(p, { tag: undefined }); },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-102'], errors: [],
+        warnings: [{ code: 'W_UNTAGGED_JUNCTION', refs: ['T-001'], params: { lines: ['L-105', 'L-113'], between: ['HV-102', 'NRV-101'] } }],
+        absent: ['W_UNTAGGED_LINE'],
+      },
+    },
+  },
+  {
+    id: 'M42b', description: 'tagged junction in the discharge line: no warning', target: 'P-101',
+    apply(p) { splitDischargeLine(p, { tag: 'TP-105' }); },
+    expect: {
+      isolation: { ok: true, points: ['HV-101', 'HV-102'], errors: [], warnings: [], absent: ['W_UNTAGGED_JUNCTION', 'W_UNTAGGED_LINE'] },
+    },
+  },
+  {
+    id: 'M42c', description: 'untagged line inside the envelope: warning with both ends', target: 'P-101',
+    apply(p) { delete find(p, 'lines', 'L-104').tag; },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-102'], errors: [],
+        warnings: [{ code: 'W_UNTAGGED_LINE', refs: ['L-104'], params: { between: ['P-101', 'NRV-101'] } }],
+      },
+    },
+  },
+  {
+    id: 'M42d', description: 'untagged line outside the envelope: no warning on this LOTOTO', target: 'P-101',
+    apply(p) { find(p, 'lines', 'L-110').tag = ' '; },
+    expect: {
+      isolation: { ok: true, points: ['HV-101', 'HV-102'], errors: [], warnings: [], absent: ['W_UNTAGGED_LINE'] },
     },
   },
 ];

@@ -94,6 +94,7 @@ test('try-out: grouped by kind of energy without changing order or numbering', a
 test('warnings get a tick box for the approver; the unchecked drawing number is one of them', async () => {
   const { card } = await cardFor('M41');
   assert.ok(card.warnings.some((g) => g.main.code === 'W_DRAWING_NUMBER_UNCHECKED'));
+  assert.ok((await cardFor('M42')).card.warnings.some((g) => g.main.code === 'W_UNTAGGED_JUNCTION'));
   assert.ok(card.warnings.every((g) => g.main.severity === 'warning'));
   assert.equal(warningCount(card), card.warnings.length);
   assert.ok(card.infos.length > 0);

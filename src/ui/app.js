@@ -8,7 +8,7 @@ import {
 } from '../core/edit.js';
 import { projectFindings } from '../core/findings.js';
 import { formatDateTime } from '../core/format.js';
-import { generateLototo, labelsOf, sideDescriptionsOf } from '../core/lototo.js';
+import { autoNumberedOf, generateLototo, labelsOf, sideDescriptionsOf } from '../core/lototo.js';
 import { lototoCard, warningCount } from '../core/lototo-card.js';
 import { renderLototoMarkdown } from '../core/lototo-render.js';
 import { itemsOf } from '../core/model.js';
@@ -235,6 +235,9 @@ function applyFix(fix) {
     case 'replaceFile':
       startDrawingEdit(fix.drawing);
       return;
+    case 'addTag':
+      editInPanel(fix.collection, fix.item, 'tag');
+      return;
     default:
       throw new Error(`Unknown fix: ${fix.kind}`);
   }
@@ -292,12 +295,12 @@ function saveEditor(editor, done) {
 }
 
 // In step 2 the form opens in the side panel, so the schema stays in view.
-function editInPanel(collection, id) {
+function editInPanel(collection, id, focus = null) {
   state.step = 'check';
   state.panel = 'details';
   state.collection = collection;
   if (id) state.selected = id;
-  state.editing = editorFor(collection, id);
+  state.editing = { ...editorFor(collection, id), focus };
   render();
 }
 
@@ -484,7 +487,7 @@ function checkStep(t, labels, ready) {
         onEditProject: () => editInPanel(PROJECT_META, null),
       })
       : renderFindings({
-        findings: findings(), t, labels, sideDescriptions: sideDescriptionsOf(state.project),
+        findings: findings(), t, labels, sideDescriptions: sideDescriptionsOf(state.project), autoNumbered: autoNumberedOf(state.project),
         onFix: applyFix, onSelect: selectItem,
       }),
     canContinue: ready?.lototo.ready === true,
@@ -546,6 +549,10 @@ function render() {
     if (state.step === 'documents' && state.pidEntry?.focus) {
       state.pidEntry.form.focus(state.pidEntry.focus);
       state.pidEntry.focus = null;
+    }
+    if (state.step === 'check' && state.editing?.focus) {
+      state.editing.form.focus(state.editing.focus);
+      state.editing.focus = null;
     }
   } catch (error) {
     showFatal(error);

@@ -304,6 +304,13 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      nieuw onderdeel krijgt zijn id uit de tag (tekening: uit het nummer). Een T-stuk of leiding
      zonder tag krijgt een automatisch nummer (T-001, L-001, …), overal zichtbaar gemarkeerd als
      "automatisch nummer". Een bestaand onderdeel houdt zijn id (interne sleutel).
+   - **Niet-getagd onderdeel op de LOTOTO** (akkoord gebruiker 2026-10-26): een automatisch
+     nummer staat op de kaart en in de Markdown overal als "T-001 (automatisch nummer, niet op de
+     tekening)". Elk niet-getagd T-stuk of elke niet-getagde leiding binnen de grens geeft een
+     warning (afvinkvakje) met de plaats: `W_UNTAGGED_JUNCTION` ("T-stuk op leiding 2"-P-105
+     tussen HV-102 en NRV-101") en `W_UNTAGGED_LINE` ("leiding tussen P-101 en NRV-101"), met de
+     tekst "ter plaatse identificeren en tijdelijk labelen". Bij Controleren opent "Tag invullen"
+     het formulier met de cursor in het tagveld. Varianten M42…M42d.
    - Het controlepaneel toont live `validateProject` en de volledigheidsmeter.
    - Wijzigingen worden nog niet bewaard (stap 6); de UI meldt dat zichtbaar.
    Herziening van de interface (akkoord gebruiker 2026-10-25), zie "Interface" hieronder:

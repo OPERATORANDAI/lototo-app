@@ -1,5 +1,5 @@
-// Where a finding can be put right directly: the drawing field on the Documents screen, or
-// adding a P&ID. Pure (no DOM), so it is tested in Node. Findings without a direct fix are
+// Where a finding can be put right directly: the drawing field on the Documents screen, adding a
+// P&ID, or the tag of an untagged junction or line. Pure (no DOM), so it is tested in Node. Findings without a direct fix are
 // solved in the tag register (Controleren › Details / bewerken).
 
 const DRAWING_DATE_FIELDS = new Set(['revisionDate', 'asBuiltVerifiedOn']);
@@ -17,6 +17,10 @@ export function fixFor(issue) {
     case 'E_DRAWING_FILE_MISMATCH':
     case 'E_DRAWING_FILE_DATA_INVALID':
       return { kind: 'replaceFile', drawing: issue.refs[0] };
+    case 'W_UNTAGGED_JUNCTION':
+      return { kind: 'addTag', collection: 'junctions', item: issue.refs[0] };
+    case 'W_UNTAGGED_LINE':
+      return { kind: 'addTag', collection: 'lines', item: issue.refs[0] };
     default:
       return null;
   }

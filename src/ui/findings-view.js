@@ -8,14 +8,14 @@ import { fixFor } from './fixes.js';
 
 const SEVERITY_ICON = { error: 'cross', warning: 'warning', info: 'info' };
 
-export function renderFindings({ findings, t, labels, sideDescriptions, onFix, onSelect }) {
+export function renderFindings({ findings, t, labels, sideDescriptions, autoNumbered, onFix, onSelect }) {
   const line = (issue, context) => {
     const fix = fixFor(issue);
     return h('li', { class: `finding ${issue.severity}` },
       icon(SEVERITY_ICON[issue.severity], { size: 16 }),
       h('span', { class: 'finding-text' },
         h('strong', {}, `${t(`ui.severity.${issue.severity}`)}: `),
-        formatIssue(issue, { labels, sideDescriptions, ...context }, t).message),
+        formatIssue(issue, { labels, sideDescriptions, autoNumbered, ...context }, t).message),
       fix ? h('button', { type: 'button', class: 'link-button small', onclick: () => onFix(fix) }, t(`ui.fix.${fix.kind}`)) : null);
   };
 

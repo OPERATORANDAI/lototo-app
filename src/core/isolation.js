@@ -44,6 +44,7 @@ export function generateIsolation(project, targetId, schema) {
   const { points, internal } = classifyIsolators(graph, walk, issues);
   const additionalEquipment = checkInsideNodes(graph, walk, targetId, issues);
   checkTerminals(graph, walk, issues);
+  checkUntagged(graph, walk, issues);
   const { energySources, failOpenValves } = collectEnergySources(graph, walk, points, feeding, issues);
   const { sections, instruments } = buildSections(project, graph, walk, targetId, feeding, issues);
 
@@ -222,6 +223,25 @@ function checkTerminals(graph, walk, issues) {
     } else {
       issues.push(issue(ERROR, 'E_UNISOLATED_PATH', [terminal], { path }));
     }
+  }
+}
+
+// A junction or line without a tag is not on the drawing under any name; the app shows it by its
+// automatic number (T-001, L-001). Each one within the envelope is a warning that says where it
+// sits, so it is identified on site and labelled temporarily before the LOTOTO is relied on.
+function checkUntagged(graph, walk, issues) {
+  for (const id of sorted(walk.inside)) {
+    const { kind, item } = graph.node(id);
+    if (kind !== 'junction' || !isBlank(item.tag)) continue;
+    const edges = graph.edges(id);
+    issues.push(issue(WARNING, 'W_UNTAGGED_JUNCTION', [id], {
+      lines: sorted(new Set(edges.map((e) => e.line))),
+      between: sorted(new Set(edges.map((e) => e.neighbour))),
+    }));
+  }
+  for (const id of sorted(walk.envelopeLines)) {
+    const line = graph.line(id);
+    if (isBlank(line.tag)) issues.push(issue(WARNING, 'W_UNTAGGED_LINE', [id], { between: [line.from, line.to] }));
   }
 }
 

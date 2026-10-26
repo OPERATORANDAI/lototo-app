@@ -348,3 +348,22 @@ test('missing drawing data is named exactly: field and drawing', async () => {
   const en = renderLototoMarkdown(await generateLototo(project, 'P-101', schema, { generatedAt: AT }), t.en);
   assert.match(en, /Revision is missing for drawing PID-101-001\./);
 });
+
+test('an untagged junction or line is marked as not on the drawing, with a warning to identify it on site', async () => {
+  const base = await lototoFor(null, 'P-101');
+  assert.deepEqual(base.autoNumbered, []);
+
+  const junction = await lototoFor('M42');
+  assert.deepEqual(junction.autoNumbered, ['T-001']);
+  const nl = renderLototoMarkdown(junction, t.nl);
+  assert.match(nl, /Niet-getagd onderdeel: T-001 \(automatisch nummer, niet op de tekening\), T-stuk op leiding 2"-P-105 tussen HV-102 en NRV-101\. Ter plaatse identificeren en tijdelijk labelen\./);
+  // The section names the line number once and marks the automatic number.
+  assert.match(nl, /\| 2 \| 2"-P-105, T-001 \(automatisch nummer, niet op de tekening\) \(tussen HV-102 en NRV-101\) \|/);
+  assert.ok(!/(^|[^(])T-001(?! \(automatisch nummer)/.test(nl), 'T-001 is always marked');
+  const en = renderLototoMarkdown(junction, t.en);
+  assert.match(en, /Untagged item: T-001 \(automatic number, not on the drawing\), tee on line 2"-P-105 between HV-102 and NRV-101\./);
+
+  const line = renderLototoMarkdown(await lototoFor('M42c'), t.nl);
+  assert.match(line, /Niet-getagd onderdeel: L-104 \(automatisch nummer, niet op de tekening\), leiding tussen P-101 en NRV-101\./);
+  assert.match(line, /3"-P-103, L-104 \(automatisch nummer, niet op de tekening\), P-101/);
+});
