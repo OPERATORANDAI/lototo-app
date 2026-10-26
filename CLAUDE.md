@@ -433,6 +433,15 @@ basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
   verwijderd → vents en aftappen sluiten → isolatiepunten openen in de juiste volgorde → breaker
   in → bedieningsschakelaar controleren.
 - **Persoonlijk slot per werknemer**: elke werknemer brengt een eigen slot aan (groepsvergrendeling).
+- **Optionele AI-koppeling via instellingen** (besluit gebruiker 2026-10-26), standen **Uit**
+  (standaard) / **Lokaal** (Ollama op localhost) / **Online** (eigen API-sleutel van de gebruiker).
+  - Toepassingen: PDF-P&ID herkennen, HAZOP / alarmlijst / interlockmatrix inlezen, uitleg en
+    SOP-tekst.
+  - AI bepaalt nooit isolatiepunten (veiligheidsregel 2). Alle AI-uitvoer gaat door dezelfde
+    validatie als handmatige invoer en wordt gemarkeerd "AI-voorstel – controleer".
+  - Online is de enige uitzondering op "alle plantdata blijft in de browser", alleen na
+    expliciete keuze: duidelijke waarschuwing dat procesdata de computer verlaat. De API-sleutel
+    staat alleen lokaal in de browser, nooit in de export (projectbestand) of de repository.
 - **Isolatiegrens en slotjes op het P&ID-schema** tonen (welke afsluiters/breaker op slot, welk
   deel binnen de grens valt), afgeleid uit de gegenereerde LOTOTO (besluit gebruiker 2026-10-25).
 
