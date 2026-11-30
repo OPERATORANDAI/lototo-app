@@ -1,7 +1,9 @@
 // DEXPI file -> DEXPI plant (CLAUDE.md step 7). Recognises the format by the root element:
-// <PlantModel> is DEXPI 1.x (Proteus XML), <Model> is DEXPI 2.0 (read in step 7c). A file that
+// <PlantModel> is DEXPI 1.x (Proteus XML), <Model> is DEXPI 2.x (step 7c). Both give the same
+// plant, so the import into the project does not depend on the format. A file that
 // cannot be read is refused with the reason, never half read. What is read but not recognised is
 // listed in plant.notes.
+import { modelVersion, readModel } from './dexpi-model.js';
 import { readProteus } from './dexpi-proteus.js';
 import { XmlError, decodeXml, parseXml } from './xml.js';
 
@@ -16,7 +18,7 @@ export class DexpiError extends Error {
 // Bytes (Uint8Array) -> plant. Throws DexpiError:
 //   notXml       not well-formed XML (params.reason: XmlError code, params.at: line and column)
 //   notDexpi     XML, but not a DEXPI P&ID (params.root: the root element)
-//   dexpi2       DEXPI 2.0, not read yet (step 7c)
+//   dexpiVersion a DEXPI <Model> of another major version than 2 (params.version): never half read
 export function readDexpi(bytes) {
   let root;
   try {
@@ -27,7 +29,9 @@ export function readDexpi(bytes) {
   }
   if (root.name === 'PlantModel') return readProteus(root);
   if (root.name === 'Model' && root.children.some((c) => c.name === 'Import' && /dexpi/i.test(c.attributes.source ?? ''))) {
-    throw new DexpiError('dexpi2');
+    const version = modelVersion(root);
+    if (!/^2(\.|$)/.test(version ?? '')) throw new DexpiError('dexpiVersion', { version: version ?? '?' });
+    return readModel(root);
   }
   throw new DexpiError('notDexpi', { root: root.name });
 }

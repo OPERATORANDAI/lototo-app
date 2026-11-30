@@ -83,11 +83,15 @@ Print a draft LOTOTO for a piece of equipment as Markdown (`nl` or `en`):
 node scripts/lototo.js examples/unit-101.json P-101 nl
 ```
 
-A DEXPI 1.x (Proteus XML) export is read in with "Add P&ID" (Documents step); the app first shows
-what it recognised and what not. The same overview on the command line:
+A DEXPI export is read in with "Add P&ID" (Documents step): DEXPI 1.x (Proteus XML, root
+`<PlantModel>`) and DEXPI 2.x (root `<Model>`). Both give the same project; the official DEXPI 2.0
+reference P&ID gives the same project as its 1.3 version (C01). The app first shows what it
+recognised and what not. Revision date and as-built verification never come from DEXPI. The same
+overview on the command line:
 
 ```sh
 node scripts/dexpi.js "test/fixtures/dexpi/1.3/C01 DEXPI Reference P&ID/C01V04-VER.EX01.xml"
+node scripts/dexpi.js test/fixtures/dexpi/2.0/reference_pid.xml
 ```
 
 The official DEXPI example files used as test data are in [`test/fixtures/dexpi/`](test/fixtures/dexpi/)

@@ -35,7 +35,7 @@ import { renderChooseEquipment, renderLototoCardStep } from './lototo-step.js';
 import { drawingViewer, renderPidEntry } from './pid-entry.js';
 import { loadResources } from './resources.js';
 import { startOffline } from './offline.js';
-import { isNewerVersion, openProjectStore } from './storage.js';
+import { isNewerVersion, openProjectStore, statusAfterSaveError } from './storage.js';
 
 const LANGUAGE_KEY = 'lototo.uiLanguage';
 // Only used when the texts themselves could not be loaded.
@@ -215,7 +215,7 @@ function saveProject(project, { force = false } = {}) {
         setStorage('saved');
       } catch (error) {
         pendingSave = null;
-        setStorage(error.code === 'conflict' ? 'conflict' : 'writeFailed', error.reason);
+        setStorage(statusAfterSaveError(error), error.reason);
       }
     }
     saving = null;

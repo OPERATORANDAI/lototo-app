@@ -226,7 +226,12 @@ class Importer {
       tag: joined('lineNumber'), from: from.id, to: to.id, fromSide: from.side, toSide: to.side,
       medium: joined('fluidCode'), nominalSize: joined('nominalSize'), drawing: this.drawingId,
     });
-    for (const link of run) if (!this.lineOfSegment.has(link.segment)) this.lineOfSegment.set(link.segment, id);
+    // An instrument on a segment goes on its first line; one on a piece of pipe (DEXPI 2.0: a
+    // connection) on exactly the line of that pipe.
+    for (const link of run) {
+      if (!this.lineOfSegment.has(link.segment)) this.lineOfSegment.set(link.segment, id);
+      if (link.connection) this.lineOfSegment.set(link.connection, id);
+    }
     for (const ref of passed) this.lineOfFitting.set(ref, id);
   }
 

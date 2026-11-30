@@ -7,7 +7,7 @@ import { dirname, join, normalize, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareVersions, isVersion } from '../src/core/semver.js';
 import { serviceWorkerMode } from '../src/ui/offline.js';
-import { isNewerVersion, saveRefusal } from '../src/ui/storage.js';
+import { StorageError, isNewerVersion, saveRefusal, statusAfterSaveError } from '../src/ui/storage.js';
 import { VERSION } from '../src/version.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -134,4 +134,17 @@ test('a tab of an older version never saves over a project a newer version saved
   assert.equal(saveRefusal(record(3), 3, { version: '0.1.0' }), null, 'saved before versions were recorded');
   assert.equal(saveRefusal(null, 0, { version: '0.1.0' }), null, 'nothing stored yet');
   assert.equal(isNewerVersion(record(1, 'garbage'), '0.1.0'), true, 'an unreadable version is never overwritten');
+});
+
+test('a save refused because a newer version saved stops saving with its own explanation, not as a failed write', () => {
+  assert.equal(statusAfterSaveError(new StorageError('newerVersion')), 'newerVersion');
+  assert.equal(statusAfterSaveError(new StorageError('conflict')), 'conflict');
+  assert.equal(statusAfterSaveError(new StorageError('writeFailed', new Error('disk full'))), 'writeFailed');
+  assert.equal(statusAfterSaveError(new Error('anything else')), 'writeFailed');
+  // Both refusals stop saving and offer export and reload (src/ui/app.js).
+  const app = readFileSync(join(ROOT, 'src/ui/app.js'), 'utf8');
+  assert.ok(app.includes(`const SAVING_STOPPED = new Set(['unavailable', 'readFailed', 'invalid', 'conflict', 'newerVersion']);`));
+  assert.ok(app.includes(`status === 'conflict' || status === 'newerVersion' ? { label: t('ui.storage.reload')`));
+  assert.ok(app.includes(`{ label: t('ui.menu.export'), secondary: true, onclick: openExportDialog }`));
+  assert.ok(app.includes('setStorage(statusAfterSaveError(error), error.reason);'));
 });

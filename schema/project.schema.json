@@ -91,7 +91,7 @@
       "additionalProperties": false,
       "properties": {
         "file": { "$ref": "#/$defs/dexpiFile" },
-        "format": { "enum": ["proteus"] },
+        "format": { "enum": ["proteus", "dexpi2"], "description": "proteus: DEXPI 1.x (Proteus XML); dexpi2: DEXPI 2.x (Model)" },
         "application": { "type": "string" },
         "applicationVersion": { "type": "string" },
         "schemaVersion": { "type": "string" },

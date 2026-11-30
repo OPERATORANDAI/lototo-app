@@ -179,7 +179,8 @@ test('import into a project with a drawing: ids stay unique; the same drawing nu
 });
 
 test('a file that cannot be read in is refused with the reason; nothing is added', async () => {
-  assert.equal((await refusal(importFixture('2.0/reference_pid.xml'))).code, 'dexpi2');
+  const model3 = new TextEncoder().encode('<Model name="x"><Import prefix="Plant" source="https://data.dexpi.org/models/3.1/Plant.xml"/></Model>');
+  assert.deepEqual(await refusal(prepareDexpiImport(emptyProject('x'), 'x.xml', model3)), { code: 'dexpiVersion', params: { version: '3.1' } });
   assert.deepEqual(await refusal(importFixture('1.2/I11 Measurement/I11V01_AUD.EX01I.xml')), { code: 'duplicateId', params: { ids: ['XMP_1111'] } });
   const broken = await refusal(prepareDexpiImport(emptyProject('x'), 'x.xml', new TextEncoder().encode('<PlantModel><a></PlantModel>')));
   assert.equal(broken.code, 'notXml');

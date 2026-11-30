@@ -39,6 +39,14 @@ export function isNewerVersion(stored, version = VERSION) {
   return !isVersion(stored.appVersion) || compareVersions(stored.appVersion, version) > 0;
 }
 
+// Status for the header after a save failed. A refusal (another tab saved, or a newer version
+// did) stops saving here with its own explanation; anything else is a failed write that is tried
+// again with the next change. Never shown as a failed write when it is a refusal.
+const REFUSALS = new Set(['conflict', 'newerVersion']);
+export function statusAfterSaveError(error) {
+  return REFUSALS.has(error?.code) ? error.code : 'writeFailed';
+}
+
 export async function openProjectStore(factory = globalThis.indexedDB) {
   if (!factory) throw new StorageError('unavailable', new Error('IndexedDB is not available'));
   let db;

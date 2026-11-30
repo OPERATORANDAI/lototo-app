@@ -1,4 +1,4 @@
-// Development helper: what the DEXPI import recognises in a file, and what not.
+// Development helper: what the DEXPI import recognises in a file (DEXPI 1.x or 2.x), and what not.
 // Usage: node scripts/dexpi.js <file.xml> [--full]
 import { readFileSync } from 'node:fs';
 import { readDexpi, summarizeDexpi } from '../src/core/dexpi.js';

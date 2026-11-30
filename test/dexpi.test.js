@@ -231,8 +231,9 @@ test('nozzle without equipment (COMOS): error', () => {
   assert.deepEqual(notesOf(plant, 'E_DEXPI_NOZZLE_WITHOUT_EQUIPMENT').map((n) => n.refs[0]), ['XMP_132', 'XMP_135', 'XMP_138']);
 });
 
-test('a file that is not a DEXPI 1.x P&ID is refused with the reason', () => {
-  assert.deepEqual(refusal(() => read('2.0/reference_pid.xml')), { code: 'dexpi2', params: {} });
+test('a file that is not a DEXPI P&ID, or of another major version, is refused with the reason', () => {
+  const model3 = '<Model name="x"><Import prefix="Core" source="https://data.dexpi.org/models/3.0.0/Core.xml"/></Model>';
+  assert.deepEqual(refusal(() => readDexpi(new TextEncoder().encode(model3))), { code: 'dexpiVersion', params: { version: '3.0.0' } });
   assert.deepEqual(refusal(() => readDexpi(new TextEncoder().encode('<svg/>'))), { code: 'notDexpi', params: { root: 'svg' } });
   const broken = refusal(() => readDexpi(new TextEncoder().encode('<PlantModel>\n<Equipment>\n</PlantModel>')));
   assert.equal(broken.code, 'notXml');
