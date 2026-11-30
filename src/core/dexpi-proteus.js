@@ -20,6 +20,9 @@
 //              line (C1, C2, ...), not a plant tag
 //   links      [{ segment, lineNumber, fluidCode, nominalSize, from, to }]  end: { ref, nozzle?,
 //              chamber? } or null (open end)
+//   segments   [{ ref, items }]  the piping items inside each segment, in flow order (an
+//              instrument whose measuring point is only a segment with a valve or blind in it
+//              is placed on a line next to that valve: on which side is checked on site)
 //   instruments [{ ref, tag, type, location: { ref, kind } }]
 //   notes      issues
 import { ERROR, INFO, WARNING, issue, sortIssues } from './issues.js';
@@ -70,7 +73,7 @@ class ProteusReader {
     const info = firstChild(this.root, 'PlantInformation')?.attributes ?? {};
     this.readActuators();
     const equipment = this.readEquipment();
-    const { items, links } = this.readPiping();
+    const { items, links, segments } = this.readPiping();
     const instruments = this.readInstruments();
     for (const node of this.root.children) {
       if (NOT_IMPORTED[node.name]) this.countNotImported(NOT_IMPORTED[node.name]);
@@ -95,6 +98,7 @@ class ProteusReader {
       equipment,
       items,
       links,
+      segments,
       instruments,
       notes: sortIssues(this.notes),
     };
@@ -251,6 +255,7 @@ class ProteusReader {
   readPiping() {
     const items = [];
     const links = [];
+    const segments = [];
     const itemIds = new Set();
     for (const system of this.root.children.filter((n) => n.name === 'PipingNetworkSystem')) {
       const systemAttributes = attributesOf(system);
@@ -288,6 +293,7 @@ class ProteusReader {
           }
           chain.push({ ref });
         }
+        if (segment.attributes.ID !== undefined) segments.push({ ref: segment.attributes.ID, items: chain.map((c) => c.ref).filter((r) => itemIds.has(r)) });
         const connection = firstChild(segment, 'Connection')?.attributes ?? {};
         const from = this.end(connection.FromID, segment);
         const to = this.end(connection.ToID, segment);
@@ -318,7 +324,7 @@ class ProteusReader {
       }
     }
     this.checkLinkTargets(links, itemIds);
-    return { items, links };
+    return { items, links, segments };
   }
 
   // End of a segment: the item named in the Connection, or null (open end). A named item that

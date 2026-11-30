@@ -162,7 +162,7 @@ function checkLines(project, index, issues) {
 // leave the drawing there unseen. The user chooses what it is, or completes the piping.
 function checkTerminals(project, issues) {
   for (const terminal of itemsOf(project, 'terminals')) {
-    if (terminal.kind === 'unknown') issues.push(issue(ERROR, 'E_TERMINAL_KIND_UNKNOWN', [terminal.id]));
+    if (terminal.kind === 'unknown') issues.push(issue(ERROR, 'E_TERMINAL_KIND_UNKNOWN', [terminal.id], { sourceType: terminal.sourceType ?? null }));
   }
 }
 

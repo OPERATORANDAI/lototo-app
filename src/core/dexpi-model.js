@@ -18,7 +18,9 @@ import {
   CHAMBER_CLASS, SPECIFIED_EQUIPMENT_CLASSES, classifyEquipment, classifyPipingItem, isDrivenPart,
 } from './dexpi-classes.js';
 
-// Connections that are pipe: they connect and never isolate.
+// Connections that are pipe: they connect and never isolate. A connection of another class may
+// in reality be open or detachable (a hose coupling): each of its ends becomes an open end with
+// that class (decision of the user 2026-11-30), never a through line.
 const CONNECTION_CLASSES = new Set(['Pipe', 'DirectPipingConnection']);
 const NOZZLE_CLASSES = new Set(['Nozzle', 'ProcessNozzle', 'InstrumentNozzle', 'AccessNozzle']);
 // Instrumentation objects that mean a valve is actuated when they refer to it or sit in it.
@@ -55,7 +57,7 @@ class ModelReader {
     const plantModel = engineering && components(engineering, 'ConceptualModel').find((o) => parseType(o.attributes.type).name === 'PlantModel');
     if (!plantModel) {
       this.notes.push(issue(ERROR, 'E_DEXPI_NO_PLANT_MODEL', []));
-      return this.result(engineering, null, [], [], [], []);
+      return this.result(engineering, null, [], [], [], [], []);
     }
     this.index(engineering);
     this.countDiagram(engineering);
@@ -66,16 +68,16 @@ class ModelReader {
     }
     this.readActuators(plantModel);
     const equipment = this.readEquipment(plantModel);
-    const { items, links } = this.readPiping(plantModel);
+    const { items, links, segments } = this.readPiping(plantModel);
     const instruments = this.readInstruments(plantModel);
     for (const [kind, { count, names }] of this.notImported) {
       if (names.size === 0) this.notes.push(issue(INFO, 'I_DEXPI_NOT_IMPORTED', [], { kind, count }));
       else this.notes.push(issue(INFO, 'I_DEXPI_NOT_IMPORTED_NAMED', [], { kind, count, names: [...names].sort() }));
     }
-    return this.result(engineering, plantModel, equipment, items, links, instruments);
+    return this.result(engineering, plantModel, equipment, items, links, segments, instruments);
   }
 
-  result(engineering, plantModel, equipment, items, links, instruments) {
+  result(engineering, plantModel, equipment, items, links, segments, instruments) {
     const imports = this.root.children.filter((c) => c.name === 'Import');
     return {
       format: 'dexpi2',
@@ -93,6 +95,7 @@ class ModelReader {
       equipment,
       items,
       links,
+      segments,
       instruments,
       notes: sortIssues(this.notes),
     };
@@ -252,6 +255,7 @@ class ModelReader {
   readPiping(plantModel) {
     const items = [];
     const links = [];
+    const segments = [];
     const itemIds = new Set();
     this.connectionOf = new Map(); // connection id -> segment id
     for (const system of components(plantModel, 'PipingNetworkSystems')) {
@@ -272,6 +276,8 @@ class ModelReader {
             for (const child of components(segment, property)) this.countNotImported('unknownElements', parseType(child.attributes.type).name);
           }
         }
+        const inSegment = [];
+        if (segment.attributes.id !== undefined) segments.push({ ref: segment.attributes.id, items: inSegment });
         for (const child of components(segment, 'Items')) {
           let ref = child.attributes.id;
           if (ref === undefined) {
@@ -281,6 +287,7 @@ class ModelReader {
           }
           items.push(this.pipingItem(child, ref));
           itemIds.add(ref);
+          inSegment.push(ref);
           for (const portNode of components(child, 'Nodes')) if (portNode.attributes.id) this.nodeOwner.set(portNode.attributes.id, ref);
         }
       }
@@ -297,12 +304,22 @@ class ModelReader {
         };
         for (const connection of components(segment, 'Connections')) {
           const name = parseType(connection.attributes.type).name;
-          if (!CONNECTION_CLASSES.has(name)) {
-            this.notes.push(issue(WARNING, 'W_DEXPI_CONNECTION_CLASS_UNKNOWN', [line.segment ?? '?'], { dexpiClass: name, lineNumber: line.lineNumber }));
-          }
           if (connection.attributes.id) this.connectionOf.set(connection.attributes.id, line.segment);
           const from = this.end(connection, 'Source', line);
           const to = this.end(connection, 'Target', line);
+          if (!CONNECTION_CLASSES.has(name)) {
+            // Each end of an unknown connection ends at an open end carrying its class.
+            this.notes.push(issue(ERROR, 'E_DEXPI_CONNECTION_CLASS_UNKNOWN', [line.segment ?? '?'], { dexpiClass: name, lineNumber: line.lineNumber }));
+            const base = connection.attributes.id ?? `#line-${connection.line}`;
+            for (const [side, end] of [['from', from], ['to', to]]) {
+              if (end === null) continue;
+              const ref = `${base}@${side}`;
+              items.push({ ref, element: name, dexpiClass: name, kind: 'unknownConnection', tag: null, number: null, description: null, actuator: null, line: connection.line });
+              itemIds.add(ref);
+              links.push({ ...line, from: end, to: { ref } });
+            }
+            continue;
+          }
           const link = { ...line, ...(connection.attributes.id ? { connection: connection.attributes.id } : {}), from, to };
           links.push(link);
           if (from === null || to === null) {
@@ -314,7 +331,7 @@ class ModelReader {
       }
     }
     this.checkLinkTargets(links, itemIds);
-    return { items, links };
+    return { items, links, segments };
   }
 
   // One end of a connection: the item (or the equipment of a nozzle), or null (open end).
@@ -426,7 +443,7 @@ class ModelReader {
     }
     if (this.equipmentById.has(id)) return { ref: id, kind: 'equipment' };
     // On a piece of pipe: exactly that line (the import maps a connection id to its own line).
-    if (this.connectionOf.has(id)) return { ref: id, kind: 'segment' };
+    if (this.connectionOf.has(id)) return { ref: id, kind: 'pipe' };
     const element = this.byId.get(id);
     if (!element) return null;
     const name = parseType(element.attributes.type).name;

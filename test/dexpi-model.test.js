@@ -207,10 +207,23 @@ test('small 2.0 file: an open end, an unknown reference and a reference to a non
   assert.deepEqual(notesOf(plant, 'E_DEXPI_UNKNOWN_REFERENCE').map((n) => n.params.id).sort(), ['Meta', 'NOPE']);
 });
 
-test('small 2.0 file: an unknown connection class is kept as a through line, with a warning', () => {
-  const plant = readDexpi(model({ items: valve('V1'), connections: pipe('N1', 'PN1', 'V1', 'V1a', 'Plant/Piping.Hosepipe') + pipe('V1', 'V1b', 'N2', 'PN2') }));
-  assert.equal(plant.links.length, 2);
-  assert.deepEqual(notesOf(plant, 'W_DEXPI_CONNECTION_CLASS_UNKNOWN').map((n) => n.params.dexpiClass), ['Hosepipe']);
+test('small 2.0 file: an unknown connection class is an open end at each of its ends (error), never a through line', async () => {
+  // A hose coupling may be open or detached: the tank and the valve are not taken as connected.
+  const bytes = model({ items: valve('V1'), connections: pipe('N1', 'PN1', 'V1', 'V1a', 'Plant/Piping.HoseCoupling', 'H1') + pipe('V1', 'V1b', 'N2', 'PN2') });
+  const plant = readDexpi(bytes);
+  assert.deepEqual(notesOf(plant, 'E_DEXPI_CONNECTION_CLASS_UNKNOWN').map((n) => [n.severity, n.params.dexpiClass]), [['error', 'HoseCoupling']]);
+  assert.deepEqual(plant.links.map((l) => [l.from?.ref, l.to?.ref]), [['T1', 'H1@from'], ['V1', 'H1@to'], ['V1', 'T2']]);
+  const { project, summary } = await prepareDexpiImport(emptyProject('x'), 'x.xml', bytes);
+  assert.deepEqual(project.terminals.map((t) => [t.kind, t.sourceType]), [['unknown', 'HoseCoupling'], ['unknown', 'HoseCoupling']]);
+  assert.deepEqual(project.lines.map((l) => [l.from, l.to]), [['T1', 'X-001'], ['HV-V1', 'X-002'], ['HV-V1', 'T2']]);
+  assert.ok(codes(validateProject(project, schema), 'error').includes('E_TERMINAL_KIND_UNKNOWN'), 'blocks every LOTOTO until the user chooses');
+  assert.equal(summary.openEnds, 2);
+  assert.deepEqual(summary.recognised.unknownConnection, { HoseCoupling: 2 });
+});
+
+test('small 2.0 file: an unknown connection with one open end already gives one open end with its class', () => {
+  const plant = readDexpi(model({ items: valve('V1'), connections: pipe(null, null, 'V1', 'V1a', 'Plant/Piping.HoseCoupling', 'H1') + pipe('V1', 'V1b', 'N2', 'PN2') }));
+  assert.deepEqual(plant.links.map((l) => [l.from?.ref ?? null, l.to?.ref ?? null]), [['V1', 'H1@to'], ['V1', 'T2']]);
 });
 
 test('small 2.0 file: an item without id, a duplicate id, unknown equipment, a drive and unknown content are all reported', async () => {

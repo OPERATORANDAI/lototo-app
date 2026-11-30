@@ -24,6 +24,8 @@ import { compareStrings } from './order.js';
 
 const COLLECTIONS = [...Object.keys(NODE_COLLECTIONS), 'lines', ...Object.keys(ATTACHMENT_COLLECTIONS)];
 const VALVE_KINDS = new Set(['valve', 'check', 'safety', 'unknown']);
+// Items in a segment that separate it into parts that may be different sections.
+const SEGMENT_SPLITTERS = new Set([...VALVE_KINDS, 'blind']);
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 
 // File -> import plan { project, drawingId, summary }; the project is the given one with the new
@@ -164,6 +166,11 @@ class Importer {
     } else if (item.kind === 'terminal') {
       collection = 'terminals';
       fields = { kind: 'off-page', sourceType: item.dexpiClass };
+    } else if (item.kind === 'unknownConnection') {
+      // DEXPI 2.0: one end of a connection of a class outside the specification (e.g. a hose
+      // coupling, which may be open or detached): what is connected there is not known.
+      collection = 'terminals';
+      fields = { kind: 'unknown', sourceType: item.dexpiClass };
     } else if (item.kind === 'fitting' && degree === 1) {
       // A fitting at a line end (a plug, a funnel, ...): what is connected there is not known.
       collection = 'terminals';
@@ -262,9 +269,22 @@ class Importer {
   // a pressure gauge on the wrong side of a valve can read 0 bar while the other section is still
   // under pressure (CLAUDE.md step 7b).
   attachment(location, fittings) {
-    if (location.kind === 'segment') {
+    // On a piece of pipe (DEXPI 2.0): exactly its line.
+    if (location.kind === 'pipe') {
       const line = this.lineOfSegment.get(location.ref);
       return line ? { attachedTo: line } : null;
+    }
+    // On a segment: its first line. With a valve or blind in that segment, the instrument may sit
+    // on either side of it: marked, so every LOTOTO asks to check the side on site (decision of
+    // the user 2026-11-30), as for an instrument on a valve.
+    if (location.kind === 'segment') {
+      const line = this.lineOfSegment.get(location.ref);
+      if (!line) return null;
+      const items = this.plant.segments?.find((s) => s.ref === location.ref)?.items ?? [];
+      const splitter = items.find((ref) => SEGMENT_SPLITTERS.has(this.plant.items.find((i) => i.ref === ref)?.kind) && this.idOf.has(ref));
+      return splitter
+        ? { attachedTo: line, placedFromDexpi: { from: this.idOf.get(splitter), sourceType: 'PipingNetworkSegment' } }
+        : { attachedTo: line };
     }
     if (fittings.has(location.ref)) {
       const line = this.lineOfFitting.get(location.ref);

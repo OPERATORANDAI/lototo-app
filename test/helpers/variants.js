@@ -1013,6 +1013,21 @@ export const VARIANTS = [
     apply(p) { find(p, 'instruments', 'PI-101').placedFromDexpi = { from: 'NRV-101', sourceType: 'SwingCheckValve' }; },
     expect: { isolation: { ok: true, points: ['HV-100', 'HV-101'], errors: [], warnings: [], absent: ['W_INSTRUMENT_MOVED_FROM_DEXPI'] } },
   },
+  {
+    id: 'M47c', description: 'instrument whose DEXPI measuring point was a segment with a valve in it: marked as moved, same warning', target: 'P-101',
+    apply(p) { find(p, 'instruments', 'PI-101').placedFromDexpi = { from: 'NRV-101', sourceType: 'PipingNetworkSegment' }; },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-102'], errors: [],
+        warnings: [{ code: 'W_INSTRUMENT_MOVED_FROM_DEXPI', refs: ['PI-101'], params: { from: 'NRV-101', line: 'L-104' } }],
+      },
+    },
+  },
+  {
+    id: 'M48', description: 'open end from a DEXPI 2.0 connection of an unknown class (e.g. a hose coupling): structure error, blocks every LOTOTO', target: 'V-101',
+    apply(p) { Object.assign(find(p, 'terminals', 'BL-CWR'), { kind: 'unknown', sourceType: 'HoseCoupling' }); },
+    expect: { refused: ['E_TERMINAL_KIND_UNKNOWN'] },
+  },
 ];
 
 export const VARIANT_BY_ID = Object.fromEntries(VARIANTS.map((v) => [v.id, v]));

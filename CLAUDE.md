@@ -11,10 +11,12 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
 - 2026-11-30: open punten uit 7b bevestigd door de gebruiker (zie de keuzes van stap 7b); punt 4
   aangepast: een verplaatst instrument geeft nu een warning `W_INSTRUMENT_MOVED_FROM_DEXPI`.
 - 2026-11-30: stap 8 (offline werken) klaar; app-versie 0.1.0; uitvoerkenmerk op elke LOTOTO.
-- 2026-11-30: stap 7c (DEXPI 2.0 inlezen) klaar; app-versie 0.2.0. Keuzes die de veiligheid raken
-  staan onder "Ter bevestiging (stap 7c)" en wachten op het oordeel van de gebruiker.
+- 2026-11-30: stap 7c (DEXPI 2.0 inlezen) klaar; app-versie 0.2.0. De zeven punten "ter bevestiging"
+  zijn beoordeeld door de gebruiker en staan bij de keuzes van 7c; punt 2 en 7 aangepast en
+  gebouwd in 0.3.0 (onbekende verbinding = open einde; instrument op een segment met klep/blind
+  gemarkeerd als verplaatst, ook voor 1.x).
 
-**Klaar** (alles gecommit en gepusht naar `main`, 443 tests groen, browsercontrole gedaan)
+**Klaar** (alles gecommit en gepusht naar `main`, 453 tests groen, browsercontrole gedaan)
 - Stap 1–4: schema, validatie, graaf, isolatie-algoritme met alle beslissingen 1–11, LOTOTO-document,
   NL/EN, Markdown-export.
 - Stap 5 (5a–5d): drie schermen (Documenten, Controleren, LOTOTO maken), P&ID toevoegen met
@@ -30,7 +32,7 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
   2.0-referentie geeft hetzelfde project als 1.3 C01.
 - Stap 8: offline werken (service worker), melding "Nieuwe versie beschikbaar – herladen",
   versienummer en uitvoerkenmerk op elke LOTOTO (zie stap 8 onder "Bouwvolgorde" en "Versiebeleid").
-- Faalvarianten M1…M47 en F1…F8 (`test/helpers/variants.js`).
+- Faalvarianten M1…M48 en F1…F8 (`test/helpers/variants.js`).
 
 **Volgende stappen** (volgorde besloten door de gebruiker, 2026-10-26)
 1. **Bekende beperkingen oplossen** — de volgende stap: zoom/pan in grote schema's, en een
@@ -40,7 +42,7 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
    LOTOTO betekent (bv. double block & bleed, afkoelen, restdruk).
 
 **Open punten**
-- De lijst "Ter bevestiging (stap 7c)" hieronder wacht op het oordeel van de gebruiker.
+- Geen keuzes die op het oordeel van de gebruiker wachten.
 - Bekende beperkingen:
   - Bij grote ingelezen tekeningen wordt het automatisch ingedeelde schema klein (geen zoom/pan).
   - De melding `E_SIDE_REQUIRED` noemt het veld technisch ("toSide"); kan vriendelijker.
@@ -51,37 +53,6 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
     (`/lototo-app`) is een doorverwijzing van GitHub Pages en werkt offline niet.
 - Zie ook "Later (na de MVP)" onderaan, o.a. de optionele AI-koppeling, de projectinstelling
   "handkleppen hebben geen eigen tag", DEXPI opnieuw importeren, meerdere projecten per browser.
-
-## Ter bevestiging (stap 7c)
-Keuzes uit stap 7c die de isolatie of de veiligheid raken. Gebouwd met de voorzichtigste optie
-(besluit gebruiker 2026-11-30: doorwerken zonder tussentijds akkoord); wachten op bevestiging.
-1. **Verbinding waarvan onderdeel en aansluitpunt niet bij elkaar horen** (2.0 noemt bij elk einde
-   een `SourceItem`/`TargetItem` én een `SourceNode`/`TargetNode`) → dat einde wordt een open einde,
-   error `E_DEXPI_CONNECTION_AMBIGUOUS`; in het project een terminal `unknown`, die elke LOTOTO
-   blokkeert tot de gebruiker kiest. Reden: niet eenduidig waar de leiding op aansluit; een gok kan
-   een stroompad missen. Alternatief: het onderdeel (of het aansluitpunt) volgen, met een warning.
-   Noemt een einde alleen een aansluitpunt, dan wordt het onderdeel daarvan gebruikt (eenduidig).
-2. **Verbindingsklasse buiten de specificatie** (bekend: `Pipe`, `DirectPipingConnection`) → overgenomen
-   als doorgaande leiding, warning `W_DEXPI_CONNECTION_CLASS_UNKNOWN`. Reden: een verbinding sluit nooit
-   af; doorgaand is voor de isolatie de veilige kant (de grens groeit mee). Alternatief: als open
-   einde behandelen (error), wat de gebruiker dwingt het te bekijken.
-3. **Leidingonderdeel zonder id** → overgenomen zonder verbindingen (geen verbinding kan ernaar
-   verwijzen), warning `W_DEXPI_ITEM_WITHOUT_ID` in het importverslag. De leidingen eromheen zijn dan
-   open einden (errors), dus het blijft nooit stil. Alternatief: error in het verslag.
-4. **Instrument op een leidingstuk** (2.0: `SensingLocation` = een `Pipe`) → op precies de leiding
-   van dat stuk, zonder markering "verplaatst" (de plaats is eenduidig). Alternatief: ook markeren
-   met `placedFromDexpi`.
-5. **Bediende klep, conservatief zoals bij 1.x**: een klep geldt als bediend (type `control`, niet
-   isolerend) als een `ActuatingSystem` hem noemt (`OperatedValveReference`), als een ander
-   actuatorobject (ActuatingFunction, ControlledActuator, Positioner, Actuator) naar hem verwijst,
-   of als zo'n object in de klep zit. Alternatief: alleen `OperatedValveReference` laten tellen.
-6. **DEXPI `<Model>` van een andere hoofdversie dan 2** (bv. 3.0) → geweigerd met uitleg, niets
-   ingelezen. Alternatief: proberen te lezen met een warning.
-7. **Gevonden, bestaand gedrag (1.x en 2.0), niet gewijzigd**: een instrument waarvan DEXPI alleen
-   het segment als meetpunt noemt, komt op de eerste leiding van dat segment, ook als het segment
-   een klep bevat (zijde onduidelijk), zonder melding. In de officiële voorbeelden komt dit niet voor.
-   Voorstel: dan ook `placedFromDexpi` met `W_INSTRUMENT_MOVED_FROM_DEXPI` (zelfde reden als bij een
-   instrument op een klep). Niet gebouwd omdat het het gedrag van 1.x verandert.
 
 **Werkomgeving**
 - Er wordt op twee laptops gewerkt: begin elke sessie met `git pull`.
@@ -561,7 +532,7 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
        References) naar hetzelfde tussenmodel als `dexpi-proteus.js`; `readDexpi` kiest op het
        hoofdelement. De omzetting naar het project (`dexpi-import.js`) en alle controles zijn
        dezelfde; alleen een instrument op een leidingstuk gaat naar precies die leiding (zie
-       "Ter bevestiging" punt 4). Klassenamen zonder pakket ("Plant/Piping.BallValve" → BallValve);
+       bevestigde punten hieronder). Klassenamen zonder pakket ("Plant/Piping.BallValve" → BallValve);
        `dexpi-classes.js` hoefde niet te worden uitgebreid (2.0 gebruikt in de referentie dezelfde
        namen als 1.3). Niet herkend blijft nooit stil, met dezelfde codes als bij 1.x.
      - Topologie: elke verbinding (`Pipe`, `DirectPipingConnection`) wordt een link tussen de
@@ -582,8 +553,41 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
        ("Nozzle-12" / "Nozzle12") en het aantal grafische elementen. Het uitvoerkenmerk is gelijk zodra
        het tekeningrecord gelijk is; zonder dat verschilt het, omdat de SHA-256 van het DEXPI-bestand
        op elke LOTOTO staat (bedoeld).
-     - Geen nieuwe faalvariant: er kwam geen nieuwe isolatieregel bij; wat de lezer meldt, komt via de
-       bestaande regels in het project (terminal `unknown`, kleptype `unknown`, ontbrekende zijde).
+     - Wat de lezer meldt, komt via de bestaande regels in het project (terminal `unknown`, kleptype
+       `unknown`, ontbrekende zijde). Varianten M47c (verplaatst vanaf een segment) en M48 (open einde
+       door een onbekende verbinding).
+     **Bevestigd door gebruiker 2026-11-30** (waren "ter bevestiging"):
+     1. **Verbinding waarvan onderdeel en aansluitpunt niet bij elkaar horen** → dat einde wordt een
+        open einde, error `E_DEXPI_CONNECTION_AMBIGUOUS`; in het project een terminal `unknown` die elke
+        LOTOTO blokkeert tot de gebruiker kiest. Noemt een einde alleen een aansluitpunt, dan wordt het
+        onderdeel daarvan gebruikt (eenduidig).
+     2. **Verbindingsklasse buiten de specificatie** (bekend: `Pipe`, `DirectPipingConnection`) → elk einde
+        ervan wordt een open einde met error: in het verslag `E_DEXPI_CONNECTION_CLASS_UNKNOWN`, in het
+        project per einde een terminal `unknown` met de DEXPI-klasse (`sourceType`); de melding
+        `E_TERMINAL_KIND_UNKNOWN` noemt die klasse. **Reden:** een onbekende verbinding kan in
+        werkelijkheid open of losneembaar zijn (bv. een slangkoppeling); doorlaten zou een mogelijk open
+        einde verbergen (zoals "onbekend in een leiding = error" bij kleptypen). (Was voorgesteld:
+        doorgaande leiding met warning; niet gekozen.)
+     3. **Leidingonderdeel zonder id** → overgenomen zonder verbindingen, warning
+        `W_DEXPI_ITEM_WITHOUT_ID` in het importverslag; de leidingen eromheen zijn open einden (errors).
+     4. **Instrument op een leidingstuk** (2.0: `SensingLocation` = een `Pipe`) → op precies de leiding van
+        dat stuk, zonder markering "verplaatst" (de plaats is eenduidig).
+     5. **Bediende klep, conservatief zoals bij 1.x**: bediend (type `control`, niet isolerend) als een
+        `ActuatingSystem` hem noemt (`OperatedValveReference`), als een ander actuatorobject
+        (ActuatingFunction, ControlledActuator, Positioner, Actuator) naar hem verwijst, of als zo'n
+        object in de klep zit.
+     6. **DEXPI `<Model>` van een andere hoofdversie dan 2** → geweigerd met uitleg, niets ingelezen.
+     7. **Instrument met alleen een segment als meetpunt** (1.x én 2.0; het gedrag van 1.x verandert,
+        gewenst): zit er in dat segment een klep (elk type, ook terugslag-, veiligheids- of regelklep)
+        of blind, dan komt het op de eerste leiding van het segment en krijgt het `placedFromDexpi`
+        (`from` = die klep of blind, `sourceType` = `PipingNetworkSegment`) met
+        `W_INSTRUMENT_MOVED_FROM_DEXPI` en dezelfde bevestigknop; de tekst zegt "zat op of naast {klep}".
+        Zonder klep of blind in het segment blijft het zoals het was (één leiding, geen markering). Een
+        T-stuk telt niet (scheidt geen secties). Beide lezers geven per segment de onderdelen erin mee
+        (`plant.segments`). **Reden:** een drukmeter aan de verkeerde zijde van een klep toont bij de
+        druk-try-out 0 bar terwijl de andere sectie nog onder druk staat (restdruk ingesloten gas,
+        pV = nRT). In de officiële voorbeelden: 1.3 I05 (FI031.2) en I06 (FIC032), flowmeters op een
+        segment met een regelklep; I07, I08 en I10 hebben geen klep in het segment.
    Keuzes voor heel stap 7 (1.x en 2.0):
    - Alleen klassen uit de DEXPI-specificatie worden herkend (`src/core/dexpi-classes.js`). Niet
      herkend is nooit stil: in een leiding → klep type `unknown` (error); apparaat → type `other`

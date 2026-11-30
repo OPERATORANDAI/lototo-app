@@ -10,7 +10,7 @@
 // All paths are relative to this file, so the app also works from a sub-path such as
 // https://operatorandai.github.io/lototo-app/ (scope /lototo-app/).
 // The version is kept equal to package.json by `node scripts/version.js <version>`.
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const CACHE_PREFIX = 'lototo-app-';
 const CACHE = `${CACHE_PREFIX}v${VERSION}`;
 

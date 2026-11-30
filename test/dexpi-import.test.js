@@ -249,9 +249,9 @@ test('I01: the level gauge on a blind flange is placed on its line, and the tank
   assert.equal(warningCount(card), warningCount(withoutIt) + 1);
   const nlLine = nl.split('\n').find((l) => l.includes('Instrument LI01 zat in DEXPI'));
   assert.ok(nlLine?.startsWith('- **WAARSCHUWING** — '), nlLine);
-  assert.ok(nlLine.endsWith('Instrument LI01 zat in DEXPI op B-001 (automatisch nummer, niet op de tekening) en is op leiding L-001 (automatisch nummer, niet op de tekening) gezet. Controleer ter plaatse aan welke zijde het zit.'), nlLine);
+  assert.ok(nlLine.endsWith('Instrument LI01 zat in DEXPI op of naast B-001 (automatisch nummer, niet op de tekening) en is op leiding L-001 (automatisch nummer, niet op de tekening) gezet. Controleer ter plaatse aan welke zijde het zit.'), nlLine);
   const en = renderLototoMarkdown(doc, createTranslator({ messages: messages.en, glossary, language: 'en' }));
-  assert.ok(en.includes('Instrument LI01 was on B-001 (automatic number, not on the drawing) in DEXPI and has been placed on line L-001 (automatic number, not on the drawing). Check on site on which side it sits.'));
+  assert.ok(en.includes('Instrument LI01 was on or next to B-001 (automatic number, not on the drawing) in DEXPI and has been placed on line L-001 (automatic number, not on the drawing). Check on site on which side it sits.'));
 });
 
 test('confirming the location of one instrument ends its warning and voids an approval; the others stay marked', async () => {
