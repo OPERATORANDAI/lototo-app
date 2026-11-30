@@ -1,8 +1,8 @@
 {
-  "name": "lototo-sop-app",
+  "name": "lototo-app",
   "version": "0.0.0",
   "private": true,
-  "description": "Static web app that generates draft LOTOTO (Lock Out, Tag Out, Try Out) and SOP documents from process documentation (P&ID, HMB, HAZOP, alarms, C&E, SFC).",
+  "description": "Static web app that generates draft LOTOTO (Lock Out, Tag Out, Try Out) procedures from process documentation (P&ID, with optional HMB, HAZOP, alarm list, C&E matrix and SFC).",
   "license": "MIT",
   "type": "module",
   "engines": {

@@ -17,9 +17,6 @@
   --error-line: #f0b8b4;
   --ok: #1e7a3c;
   --ok-bg: #e6f4ea;
-  --sop: #4a2a85;
-  --sop-bg: #ede7f6;
-  --sop-line: #cdbfe8;
   --envelope: #e07b00;
   --point: #c62828;
   --radius: 6px;
@@ -48,9 +45,6 @@
     --error-line: #6e3330;
     --ok: #7bd389;
     --ok-bg: #173323;
-    --sop: #cbb8f5;
-    --sop-bg: #2b2140;
-    --sop-line: #4d3c73;
     --envelope: #ffa64d;
     --point: #ff6b6b;
     color-scheme: dark;
@@ -119,7 +113,6 @@ details.menu summary::after { content: " ▾"; }
 .badge { font-size: 0.85rem; font-weight: 600; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); white-space: nowrap; }
 .badge.warn { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-line); }
 .badge.required { background: var(--error-bg); color: var(--danger-text); border-color: var(--error-line); }
-.badge.sop { background: var(--sop-bg); color: var(--sop); border-color: var(--sop-line); }
 .badge.saved { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
 button.badge { min-height: 0; gap: 0.3rem; }
 .badge.bad { background: var(--error-bg); color: var(--danger-text); border-color: var(--error-line); }

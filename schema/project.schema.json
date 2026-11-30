@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "project.schema.json",
-  "title": "LOTOTO/SOP generator project file",
+  "title": "LOTOTO generator project file",
   "description": "Shape of a project file. Completeness (e.g. P&ID revision data, overrides) is enforced by the generator, not by this schema, so unfinished work can still be saved.",
   "type": "object",
   "required": ["schemaVersion", "project", "drawings", "equipment", "valves", "lines"],

@@ -1,22 +1,23 @@
-# LOTOTO/SOP generator
+# LOTOTO generator
 
-Open-source web app that generates **draft LOTOTO** (Lock Out, Tag Out, Try Out) and
-**draft SOP** documents from the process documentation of an installation: P&ID, heat and mass
-balance, HAZOP, alarm list, cause & effect matrix and SFC. Any process company can enter its
-own installation. Every LOTOTO ends with a mandatory Try Out, signed off per check.
+Open-source web app that generates **draft LOTOTO** (Lock Out, Tag Out, Try Out) procedures
+from the process documentation of an installation. The P&ID is required; the heat and mass
+balance, HAZOP, alarm list, cause & effect matrix and SFC are optional and make the LOTOTO more
+complete. Any process company can enter its own installation. Every LOTOTO ends with a mandatory
+Try Out, signed off per check.
 
 > **Status:** early development. Nothing is usable yet.
 
 ## Disclaimer
 
-**EN** — All output of this software is a **draft (CONCEPT)**. It is not a valid isolation or
-operating procedure until it has been checked and approved by a competent person of the company
+**EN** — All output of this software is a **draft (CONCEPT)**. It is not a valid isolation
+procedure until it has been checked and approved by a competent person of the company
 that operates the installation. That company remains fully responsible for verifying the input
 data (including as-built status of the P&ID), the generated output and its use. The software is
 provided without any warranty (see [LICENSE](LICENSE)).
 
-**NL** — Alle uitvoer van deze software is een **concept**. Het is geen geldige isolatie- of
-bedieningsprocedure totdat een bevoegd persoon van het bedrijf dat de installatie exploiteert
+**NL** — Alle uitvoer van deze software is een **concept**. Het is geen geldige
+isolatieprocedure totdat een bevoegd persoon van het bedrijf dat de installatie exploiteert
 deze heeft gecontroleerd en goedgekeurd. Dat bedrijf blijft volledig verantwoordelijk voor de
 controle van de invoer (inclusief de as-built-status van de P&ID), de gegenereerde uitvoer en het
 gebruik ervan. De software wordt geleverd zonder enige garantie (zie [LICENSE](LICENSE)).

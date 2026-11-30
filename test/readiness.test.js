@@ -1,22 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LAYER_ROLES, LAYERS, LAYERS_USED, completeness } from '../src/core/completeness.js';
+import { LAYER_ROLES, LAYERS, LAYERS_USED } from '../src/core/completeness.js';
 import { outputReadiness } from '../src/core/readiness.js';
 import { emptyProject } from '../src/core/edit.js';
 import { errorCodes, loadExample, schema } from './helpers/project.js';
 
-test('sample unit: LOTOTO ready, SOP not available yet but its prerequisite is met', () => {
+test('sample unit: LOTOTO ready; LOTOTO is the only output', () => {
   assert.deepEqual(outputReadiness(loadExample(), schema), {
     lototo: { ready: true, blockers: [] },
-    sop: { available: false, prerequisitesMet: true },
   });
 });
 
-test('without P&ID: LOTOTO not ready because the P&ID is missing, SOP prerequisite not met', () => {
+test('without P&ID: LOTOTO not ready because the P&ID is missing', () => {
   const readiness = outputReadiness(emptyProject('New unit'), schema);
   assert.equal(readiness.lototo.ready, false);
   assert.deepEqual(errorCodes(readiness.lototo.blockers), ['E_NO_PID']);
-  assert.equal(readiness.sop.prerequisitesMet, false);
 });
 
 test('incomplete P&ID metadata and structural errors block, warnings do not', () => {
@@ -37,14 +35,13 @@ test('drawing file errors block, file infos do not', () => {
   assert.deepEqual(outputReadiness(loadExample(), schema, { fileIssues: [info, error] }).lototo.blockers, [error]);
 });
 
-test('layer roles: every layer has a role; P&ID required for LOTOTO; SOP from SFC or P&ID', () => {
+test('layer roles: every layer has a role; P&ID required for LOTOTO; every other layer enriches', () => {
   assert.deepEqual(Object.keys(LAYER_ROLES), [...LAYERS]);
   const withRole = (role) => LAYERS.filter((l) => LAYER_ROLES[l].includes(role));
   assert.deepEqual(withRole('requiredForLototo'), ['pid']);
   assert.ok(LAYERS_USED.lototo.includes('pid'));
-  assert.deepEqual(withRole('baseForSop'), ['pid', 'sfc']);
-  assert.deepEqual(withRole('enriches'), ['hmb', 'hazop', 'alarms', 'interlocks']);
-  assert.equal(completeness(loadExample()).canGenerateSop, true);
+  assert.deepEqual(withRole('enriches'), ['hmb', 'hazop', 'alarms', 'interlocks', 'sfc']);
+  assert.ok(LAYERS.every((l) => LAYER_ROLES[l].length === 1));
 });
 
 test('missing drawing data is listed in the order of the form: revision first', () => {

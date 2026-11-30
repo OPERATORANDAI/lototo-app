@@ -38,5 +38,5 @@ createServer(async (request, response) => {
     response.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
   }
 }).listen(port, '127.0.0.1', () => {
-  console.log(`LOTOTO/SOP dev server: http://localhost:${port}/  (Ctrl+C to stop)`);
+  console.log(`LOTOTO dev server: http://localhost:${port}/  (Ctrl+C to stop)`);
 });

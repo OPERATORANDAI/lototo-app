@@ -11,14 +11,14 @@ export const LAYERS_USED = Object.freeze({
 });
 
 // What each layer is needed for, shown as labels on the document cards (CLAUDE.md "Interface"):
-// the P&ID is required for a LOTOTO; a SOP needs an SFC or a P&ID; the rest enriches the output.
+// the P&ID is required for a LOTOTO; every other layer makes the LOTOTO more complete.
 export const LAYER_ROLES = Object.freeze({
-  pid: Object.freeze(['requiredForLototo', 'baseForSop']),
+  pid: Object.freeze(['requiredForLototo']),
   hmb: Object.freeze(['enriches']),
   hazop: Object.freeze(['enriches']),
   alarms: Object.freeze(['enriches']),
   interlocks: Object.freeze(['enriches']),
-  sfc: Object.freeze(['baseForSop']),
+  sfc: Object.freeze(['enriches']),
 });
 
 export function completeness(project) {
@@ -36,7 +36,6 @@ export function completeness(project) {
     present: LAYERS.filter((id) => present[id]),
     missing: LAYERS.filter((id) => !present[id]),
     canGenerateLototo: present.pid,
-    canGenerateSop: present.pid || present.sfc,
   };
 }
 

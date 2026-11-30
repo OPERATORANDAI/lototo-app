@@ -26,13 +26,8 @@ export function renderDocuments({ project, t, labels, readiness, onAddPid, onMan
 }
 
 function roleBadges(layer, t) {
-  return h('div', { class: 'badges' }, LAYER_ROLES[layer].map((role) => {
-    if (role === 'baseForSop') {
-      const other = LAYERS.find((l) => l !== layer && LAYER_ROLES[l].includes('baseForSop'));
-      return h('span', { class: 'badge sop' }, t('ui.role.baseForSop', { other: t(`term.layer.${other}`) }));
-    }
-    return h('span', { class: role === 'requiredForLototo' ? 'badge required' : 'badge' }, t(`ui.role.${role}`));
-  }));
+  return h('div', { class: 'badges' }, LAYER_ROLES[layer].map((role) =>
+    h('span', { class: role === 'requiredForLototo' ? 'badge required' : 'badge' }, t(`ui.role.${role}`))));
 }
 
 // Title and role badges share one wrapping row, so short titles keep the card compact.
@@ -104,10 +99,7 @@ function outputs({ t, labels, layers, readiness, onFix, onGoToCheck }) {
   return h('aside', { class: 'outputs' },
     h('div', { class: 'work-title' }, h('h2', {}, t('ui.outputs'))),
     meter,
-    lototoOutput({ t, labels, readiness, onFix, onGoToCheck }),
-    h('section', { class: 'card output' },
-      h('div', { class: 'output-head' }, h('h3', {}, t('ui.out.sop')), h('span', { class: 'status-badge' }, t('ui.out.soon'))),
-      h('p', { class: 'small' }, t((readiness?.sop.prerequisitesMet ?? layers.canGenerateSop) ? 'ui.out.sopMet' : 'ui.out.sopUnmet'))));
+    lototoOutput({ t, labels, readiness, onFix, onGoToCheck }));
 }
 
 function lototoOutput({ t, labels, readiness, onFix, onGoToCheck }) {

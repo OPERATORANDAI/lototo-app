@@ -1,6 +1,7 @@
 // Browser storage of the current project (CLAUDE.md step 6): IndexedDB, only in this browser on
 // this computer; nothing leaves the browser. Every save checks that no other tab or window has
 // saved in between (a revision number), so one tab never silently overwrites the work of another.
+// Kept for compatibility with projects already stored in browsers; do not rename.
 const DB_NAME = 'lototo-sop-app';
 const DB_VERSION = 1;
 const STORE = 'projects';

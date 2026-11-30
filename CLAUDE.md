@@ -1,11 +1,13 @@
-# LOTO/SOP-generator — projectbrief
+# LOTOTO-generator — projectbrief
 
 Open-source webapp die uit de procesdocumentatie van een installatie automatisch
-**concept-LOTO's** en **concept-SOP's** genereert. Bruikbaar voor elk procesbedrijf:
+**concept-LOTO's** genereert. Bruikbaar voor elk procesbedrijf:
 elk bedrijf voert zijn eigen installatie in. Niet commercieel. Licentie: MIT.
 
 ## Status (stand 2026-10-26; pauze van ca. 12 dagen, hervatten rond 2026-11-07)
 Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde".
+
+- 2026-11-30: SOP uit het project gehaald (besluit gebruiker); repo hernoemd naar lototo-app; DB_NAME bewust ongewijzigd.
 
 **Klaar** (alles gecommit en gepusht naar `main`, 399 tests groen, browsercontrole gedaan)
 - Stap 1–4: schema, validatie, graaf, isolatie-algoritme met alle beslissingen 1–11, LOTOTO-document,
@@ -53,10 +55,11 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
   "handkleppen hebben geen eigen tag", DEXPI opnieuw importeren, meerdere projecten per browser.
 
 **Werkomgeving**
+- Er wordt op twee laptops gewerkt: begin elke sessie met `git pull`.
 - Windows; Python is niet beschikbaar. Tests: `npm test`. App: `npm start` → http://localhost:8000/.
 - Browsercontroles draaiden via een eigen script over het DevTools-protocol (headless Chrome) in de
   sessie-scratchpad; die scripts staan niet in de repository en moeten zo nodig opnieuw gemaakt worden.
-- Repository: `OPERATORANDAI/lototo-sop-app` (privé).
+- Repository: `OPERATORANDAI/lototo-app` (privé).
 
 ## Doelgroep
 - Procesbedrijven van elke omvang (ook klein, zonder dure engineeringsoftware)
@@ -77,7 +80,6 @@ Elk document is een laag; meer lagen = rijkere en veiligere output.
 
 **Minimumeisen**
 - **LOTO vereist een P&ID.** Zonder P&ID geen LOTO, nooit.
-- **SOP vereist minimaal een SFC óf een P&ID.**
 - Een **gedeeltelijke P&ID** is toegestaan (het stuk rond het apparaat tot de isolatiegrenzen).
 - Elke P&ID heeft verplicht: **revisienummer, revisiedatum, "as-built geverifieerd door / op"**.
   Deze gegevens staan zichtbaar op elke gegenereerde LOTO.
@@ -94,8 +96,8 @@ Elk document is een laag; meer lagen = rijkere en veiligere output.
   (kleppen, blinden, breakers), aftap- en ventpunten, drukloos maken / afkoelen, geraakte
   interlocks en alarmen, en een verplichte try-out met aftekening (beslissing 11).
   "LOTO" elders in dit document betekent deze LOTOTO-uitvoer. In code heet het `lototo`; de
-  repository heet `lototo-sop-app` (hernoemd 2026-10-25).
-- **Concept-SOP**: stappen uit SFC, met waarschuwingen uit HAZOP/alarmen/interlocks
+  repository heet `lototo-app` (hernoemd 2026-11-30; daarvoor `lototo-sop-app`). De IndexedDB-naam
+  (`DB_NAME` in `src/ui/storage.js`) blijft `lototo-sop-app`, zodat opgeslagen projecten te vinden blijven.
 - Altijd status **CONCEPT** tot goedkeuring door een bevoegd persoon (naam, datum)
 - Export: print/PDF-vriendelijke weergave, projectbestand (JSON)
 
@@ -538,9 +540,8 @@ Schets: claude.ai-artifact "LOTOTO-app schermontwerp".
 - Documentgerichte flow in drie stappen, met operatortermen in plaats van datamodeltermen:
   1. **Documenten**: zes gelijke kaarten in één raster (P&ID, HMB, HAZOP, alarmlijst,
      interlockmatrix, SFC), elk met status en knop Toevoegen. Labels: P&ID rood "Verplicht voor
-     LOTOTO"; SFC en P&ID "Basis voor SOP" (een SOP vereist SFC óf P&ID); overige "Maakt
-     vollediger" (`LAYER_ROLES`). Naast het raster de uitvoer: "LOTOTO maken" gereed / niet
-     gereed met de redenen (`outputReadiness`), "SOP maken" binnenkort.
+     LOTOTO"; alle andere lagen, ook SFC, "Maakt vollediger" (`LAYER_ROLES`). Naast het raster
+     de uitvoer: "LOTOTO maken" gereed / niet gereed met de redenen (`outputReadiness`).
   2. **Controleren**: schema en wat de app herkent, bevindingen per apparaat; tagregister en
      editor onder "Details / bewerken"; wisselen tussen schema en tekening (PDF).
   3. **LOTOTO maken**: apparaat kiezen in het schema of de lijst; de LOTOTO als opgemaakte kaart
@@ -564,7 +565,7 @@ Schets: claude.ai-artifact "LOTOTO-app schermontwerp".
 **Wel:** tagregister, handmatige P&ID-editor (eenvoudig), DEXPI-import (basis), graaf,
 basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
 (V-101 → P-101 → E-101 met handafsluiters, terugslagklep, aftap, vent en motor via MCC).
-**Niet in MVP:** PDF-herkenning, AI, HAZOP/alarm/interlock/SFC-lagen, SOP-generatie.
+**Niet in MVP:** PDF-herkenning, AI, HAZOP/alarm/interlock/SFC-lagen.
 
 ## Later (na de MVP)
 - **Luchtkoeler (fin-fan)** als expliciet eenzijdig apparaattype, inclusief de energiebron van
@@ -583,8 +584,7 @@ basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
 - **Persoonlijk slot per werknemer**: elke werknemer brengt een eigen slot aan (groepsvergrendeling).
 - **Optionele AI-koppeling via instellingen** (besluit gebruiker 2026-10-26), standen **Uit**
   (standaard) / **Lokaal** (Ollama op localhost) / **Online** (eigen API-sleutel van de gebruiker).
-  - Toepassingen: PDF-P&ID herkennen, HAZOP / alarmlijst / interlockmatrix inlezen, uitleg en
-    SOP-tekst.
+  - Toepassingen: PDF-P&ID herkennen, HAZOP / alarmlijst / interlockmatrix inlezen, uitleg.
   - AI bepaalt nooit isolatiepunten (veiligheidsregel 2). Alle AI-uitvoer gaat door dezelfde
     validatie als handmatige invoer en wordt gemarkeerd "AI-voorstel – controleer".
   - Online is de enige uitzondering op "alle plantdata blijft in de browser", alleen na

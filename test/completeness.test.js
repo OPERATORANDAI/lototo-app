@@ -8,7 +8,6 @@ test('sample unit has only the P&ID layer', () => {
   assert.deepEqual(result.present, ['pid']);
   assert.deepEqual(result.missing, ['hmb', 'hazop', 'alarms', 'interlocks', 'sfc']);
   assert.equal(result.canGenerateLototo, true);
-  assert.equal(result.canGenerateSop, true);
   assert.deepEqual(result.layers.map((l) => l.id), LAYERS);
 });
 
@@ -31,7 +30,6 @@ test('without drawings or without nodes there is no P&ID and no LOTOTO', () => {
   const noNodes = loadExample();
   for (const c of ['equipment', 'valves', 'blinds', 'junctions', 'terminals']) noNodes[c] = [];
   assert.equal(completeness(noNodes).canGenerateLototo, false);
-  assert.equal(completeness(noNodes).canGenerateSop, false);
 });
 
 test('LOTOTO lists every layer it does not use, also when present', () => {
@@ -44,5 +42,5 @@ test('LOTOTO lists every layer it does not use, also when present', () => {
     { id: 'interlocks', present: false },
     { id: 'sfc', present: false },
   ]);
-  assert.throws(() => layersNotIncluded(project, 'sop-x'), /Unknown output/);
+  assert.throws(() => layersNotIncluded(project, 'unknown-output'), /Unknown output/);
 });
