@@ -31,6 +31,33 @@ export async function sha256HexBytes(bytes) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Output hash of a LOTOTO document (CLAUDE.md step 8): SHA-256 over its canonical JSON, without
+// when and with which app version it was made and without the input hash (compared on its own).
+// Everything else counts, so a field added to the document later counts by itself and can never
+// fall outside the hash silently. The document holds no text in any language, so the Dutch and
+// the English LOTOTO have the same output hash. Same input and same output hash: same LOTOTO,
+// whichever app version made it.
+// Drawing and DEXPI files count as for the input hash: only their SHA-256. Renaming a file or
+// leaving its contents out of an export changes neither hash, so an approval stays valid.
+export const NOT_IN_OUTPUT_HASH = Object.freeze(['generatedAt', 'inputHash', 'appVersion', 'outputHash']);
+const FILE_PRESENCE_ISSUES = new Set(['I_DRAWING_FILE_NOT_INCLUDED', 'I_DEXPI_FILE_NOT_INCLUDED']);
+
+export async function outputHash(doc) {
+  const content = Object.fromEntries(Object.entries(doc).filter(([key]) => !NOT_IN_OUTPUT_HASH.includes(key)));
+  const onlyHash = (file) => (file !== null && typeof file === 'object' ? { sha256: file.sha256 } : file);
+  if (Array.isArray(content.drawings)) {
+    content.drawings = content.drawings.map((d) => ({
+      ...d, ...('file' in d ? { file: onlyHash(d.file) } : {}), ...('dexpi' in d ? { dexpi: onlyHash(d.dexpi) } : {}),
+    }));
+  }
+  if (Array.isArray(content.issueGroups)) {
+    content.issueGroups = content.issueGroups
+      .filter((g) => !FILE_PRESENCE_ISSUES.has(g.main.code))
+      .map((g) => ({ ...g, related: g.related.filter((i) => !FILE_PRESENCE_ISSUES.has(i.code)) }));
+  }
+  return `sha256:${await sha256Hex(canonicalJson(content))}`;
+}
+
 export async function inputHash(project) {
   return `sha256:${await sha256Hex(canonicalJson(hashedInput(project)))}`;
 }

@@ -10,8 +10,9 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
 - 2026-11-30: SOP uit het project gehaald (besluit gebruiker); repo hernoemd naar lototo-app; DB_NAME bewust ongewijzigd.
 - 2026-11-30: open punten uit 7b bevestigd door de gebruiker (zie de keuzes van stap 7b); punt 4
   aangepast: een verplaatst instrument geeft nu een warning `W_INSTRUMENT_MOVED_FROM_DEXPI`.
+- 2026-11-30: stap 8 (offline werken) klaar; app-versie 0.1.0; uitvoerkenmerk op elke LOTOTO.
 
-**Klaar** (alles gecommit en gepusht naar `main`, 409 tests groen, browsercontrole gedaan)
+**Klaar** (alles gecommit en gepusht naar `main`, 426 tests groen, browsercontrole gedaan)
 - Stap 1–4: schema, validatie, graaf, isolatie-algoritme met alle beslissingen 1–11, LOTOTO-document,
   NL/EN, Markdown-export.
 - Stap 5 (5a–5d): drie schermen (Documenten, Controleren, LOTOTO maken), P&ID toevoegen met
@@ -23,14 +24,15 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
   (`test/fixtures/dexpi/`, CC BY 4.0); `scripts/dexpi.js` toont wat herkend is.
 - Stap 7b: DEXPI 1.x inlezen in het project (voorvertoning, importverslag, herstelknoppen,
   "Omzetten naar aftap/vent", kader "Kleptype uit DEXPI – bevestig ter plaatse").
+- Stap 8: offline werken (service worker), melding "Nieuwe versie beschikbaar – herladen",
+  versienummer en uitvoerkenmerk op elke LOTOTO (zie stap 8 onder "Bouwvolgorde" en "Versiebeleid").
 - Faalvarianten M1…M47 en F1…F8 (`test/helpers/variants.js`).
 
 **Volgende stappen** (volgorde besloten door de gebruiker, 2026-10-26)
-1. **Stap 8: offline werken** — de volgende stap. (service worker, app bruikbaar zonder netwerk). Eerst plan voorleggen.
-2. **Stap 7c: DEXPI 2.0** (`<Model>`-formaat, naar hetzelfde tussenmodel als 1.x; kruiscontrole:
+1. **Stap 7c: DEXPI 2.0** — de volgende stap (`<Model>`-formaat, naar hetzelfde tussenmodel als 1.x; kruiscontrole:
    `test/fixtures/dexpi/2.0/reference_pid.xml` moet hetzelfde project geven als 1.3 C01). Tot dan
    wordt een 2.0-bestand geweigerd met uitleg.
-3. **Daarna HMB-laag** (massa- en energiebalans: druk, temperatuur, medium per leiding). Plan
+2. **Daarna HMB-laag** (massa- en energiebalans: druk, temperatuur, medium per leiding). Plan
    voorleggen: invoerformaat, koppeling aan leidingen, massabalanscontrole, en wat dit voor de
    LOTOTO betekent (bv. double block & bleed, afkoelen, restdruk).
 
@@ -42,6 +44,8 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
   - Vendorexports in DEXPI 1.2 hebben vaak lege `<Connection>`-elementen: veel open einden, die
     de gebruiker met de hand moet aanvullen.
   - In C01 heeft de tank twee chambers zonder koppeling aan de nozzles: zijde moet met de hand.
+  - De service worker dekt de app onder `/lototo-app/`; het adres zonder slash aan het eind
+    (`/lototo-app`) is een doorverwijzing van GitHub Pages en werkt offline niet.
 - Zie ook "Later (na de MVP)" onderaan, o.a. de optionele AI-koppeling, de projectinstelling
   "handkleppen hebben geen eigen tag", DEXPI opnieuw importeren, meerdere projecten per browser.
 
@@ -114,7 +118,7 @@ Elk document is een laag; meer lagen = rijkere en veiligere output.
 - **Volledig statisch**, gehost op **GitHub Pages** — geen backend, geen server-database.
 - Vanilla JavaScript met ES-modules, **geen build-stap**. Eenvoudig te onderhouden.
 - Opslag: IndexedDB in de browser + export/import van projectbestand (JSON).
-- Offline bruikbaar via service worker.
+- Offline bruikbaar via service worker (`sw.js`, stap 8).
 - Privacy: alle plantdata blijft in de browser van de gebruiker.
 - AI optioneel, later: koppeling met lokale Ollama (localhost) of model in browser (WebGPU).
   De kern werkt volledig zonder AI.
@@ -545,7 +549,65 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    - Het DEXPI-bestand wordt bewaard zoals de PDF: standaard in de export, met het vinkje om het
      weg te laten; de SHA-256 altijd. Nozzles worden geen aparte onderdelen; de zijde komt uit de
      chamber van de nozzle.
-8. Service worker (de printweergave is naar 5d verplaatst)
+8. Offline werken en versienummer (klaar; akkoord gebruiker 2026-11-30). Keuzes:
+   - **Service worker** `sw.js` in de hoofdmap, geregistreerd met een relatief pad: op GitHub Pages
+     scope `/lototo-app/` (alleen deze app). Alle bestanden van de app (`APP_FILES`) gaan bij het
+     installeren in de cache `lototo-app-v<versie>`, opgehaald langs de HTTP-cache heen en elk
+     direct uitgelezen (een onuitgelezen antwoord houdt bij `no-store` de verbinding bezet en de
+     installatie bleef hangen), met een tijdslimiet. De installatie faalt zichtbaar (console) en
+     wordt later opnieuw geprobeerd als `src/version.js` niet de versie van de worker draagt: nooit
+     een mengsel van twee versies. Ophalen: alleen GET binnen de eigen scope uit de cache, de rest
+     naar het netwerk. Oude caches van deze app worden bij activeren verwijderd. De worker raakt
+     IndexedDB niet aan en stuurt niets naar buiten.
+   - **Nieuwe versie** wisselt nooit vanzelf tijdens het werk (geen automatische `skipWaiting`).
+     De bovenbalk toont "Nieuwe versie beschikbaar – herladen". De knop herlaadt niet zolang er
+     wijzigingen niet in de browser zijn opgeslagen (of een opslag loopt) en legt dan uit waarom,
+     met "Exporteren als bestand". Anders activeert hij de nieuwe versie en herlaadt. Zijn alle
+     tabbladen gesloten, dan is de nieuwe versie bij de volgende start actief (standaardgedrag).
+   - **Meerdere tabbladen**: het opslagrecord krijgt `appVersion`; een tabblad van een oudere
+     versie slaat nooit op over een record van een nieuwere versie, ook niet geforceerd (status
+     `newerVersion`, uitleg met Herladen en Exporteren). De volgnummercontrole uit stap 6 blijft:
+     schrijft het oude tabblad eerst, dan krijgt het nieuwe een conflict en herlaadt het (nieuwer
+     leest ouder). `DB_NAME` en `DB_VERSION` ongewijzigd.
+   - **Ontwikkelen**: op localhost/127.0.0.1 geen service worker (een eerder geregistreerde wordt
+     afgemeld en zijn cache opgeruimd). Offline testen: `?sw=on` (onthouden in deze browser, de
+     bovenbalk toont "Service worker aan (test)"), uitzetten met `?sw=off`.
+   - **Offline-aanduiding**: "Offline – de app werkt volledig" alleen als een service worker de
+     pagina beheert; anders "Offline – de app is nog niet opgeslagen voor offline gebruik". Met een
+     melding in de bovenbalk wordt die compacter (geen woord "Interfacetaal", opslagstatus op meer
+     regels), zodat alles op 1366 px past.
+   - **Versienummer** (besluit B): bron is `version` in package.json; kopieën in `src/version.js`
+     (de app) en `sw.js` (de browser vindt een nieuwe versie alleen als `sw.js` verandert).
+     `node scripts/version.js <versie>` zet alle drie; `test/offline.test.js` controleert dat ze
+     gelijk zijn. De kaart en de Markdown tonen naast het invoerkenmerk "Gemaakt met
+     LOTOTO-generator v<versie>". **Reden:** de invoerhash legt de invoer vast, maar niet met welke
+     versie van de isolatielogica de LOTOTO is gemaakt; bij een audit moet dat herleidbaar zijn.
+   - **Uitvoerkenmerk** (optie e, besluit gebruiker 2026-11-30): SHA-256 over de canonieke JSON van
+     het LOTOTO-document zonder `generatedAt`, `inputHash`, `appVersion` en zichzelf
+     (`src/core/hash.js`); al het andere telt mee, ook velden die later bijkomen. Van tekening- en
+     DEXPI-bestanden telt alleen de SHA-256 (zoals bij het invoerkenmerk; de info "bestand niet
+     meegenomen" telt niet). Het document bevat geen taal: NL en EN geven hetzelfde kenmerk. Op de
+     kaart en in de Markdown naast het invoerkenmerk, met bij het goedkeuringsblok "De goedkeuring
+     blijft alleen geldig bij hetzelfde invoer- én uitvoerkenmerk". **Reden:** het versienummer
+     blijft voor de herleidbaarheid, maar de geldigheid van een goedkeuring mag niet afhangen van
+     correct nummeren; de isolatielogica is deterministisch, dus de app vergelijkt de uitkomst.
+     `compareWithApproved` (`src/core/lototo.js`, getest) geeft `unchanged` / `changed` (met
+     isolatiepunten en meldingen erbij/eraf) / `inputChanged`; de interface ervoor volgt later
+     (zie "Later"). Schema: een document kreeg de optionele velden `outputHash`, `appVersion` en
+     `summary` (geen nieuwe `schemaVersion`).
+   - Goedkeuring werd tot nu toe alleen op papier vastgelegd (goedkeuringsblok op de kaart); er is
+     nog geen knop in de app die een goedkeuring opslaat.
+
+## Versiebeleid (akkoord gebruiker 2026-11-30)
+- Semver: `MAJOR.MINOR.PATCH`. **0.x tot de publicatie**, daarna 1.0.0. Start: 0.1.0 (stap 8).
+- **MINOR** (minstens) bij **elke wijziging aan de isolatielogica**, de validatie, de meldingen, de
+  stappen of inhoud van de LOTOTO, het schema (ook optionele velden) en bij nieuwe functies.
+- **PATCH** bij fixes die de uitkomst van de isolatie niet raken: interface, teksten, opmaak,
+  documentatie, service worker.
+- Na 1.0: **MAJOR** bij een nieuwe `schemaVersion` (oude projectbestanden openen niet meer) of een
+  gewijzigde vastgelegde veiligheidsbeslissing.
+- Het nummer bepaalt nooit of een goedkeuring geldig is; dat doet het uitvoerkenmerk.
+- Ophogen: `node scripts/version.js <versie>`, in dezelfde commit als de wijziging.
 
 Na elke (deel)stap: tests draaien, browsercontrole, commit en push, stoppen voor controle door
 de gebruiker.
@@ -594,7 +656,16 @@ basis-LOTO, NL/EN, opslag + export, tests met een voorbeeldunit
   de ventilator (besluit gebruiker 2026-10-25: niet in de MVP).
 - Dubbele afsluiting met tussenaftap (double block & bleed) op basis van medium/druk uit HMB.
 - Nozzles per aansluiting (verfijning van de zijden uit beslissing 5).
-- Afvinken van warnings bij goedkeuring vastleggen in het projectbestand.
+- **Goedkeuring vastleggen in de app** (deel 2 van optie e, besluit gebruiker 2026-11-30), samen
+  met het afvinken van warnings bij goedkeuring in het projectbestand:
+  - Knop "Goedkeuring vastleggen" (naam, datum) op een bruikbare LOTOTO; bewaart een document met
+    invoer- en uitvoerkenmerk, app-versie, samenvatting (`lototoSummary`) en de afgevinkte warnings.
+  - Bij opnieuw maken vergelijkt de app met `compareWithApproved`: zelfde invoer- én uitvoerkenmerk
+    → goedkeuring blijft geldig, met info "Gemaakt met v{oud}, opnieuw berekend met v{nieuw}: uitkomst
+    ongewijzigd". Anders → **"Goedkeuring vervallen"**: een duidelijke balk bovenaan de kaart (geen
+    kleine info-regel), het goedkeuringsblok leeg, en het overzicht van wat er veranderd is
+    (isolatiepunten en meldingen erbij/eraf) direct zichtbaar. Dit is een goedkeuringsmelding, geen
+    isolatie-error: de nieuwe LOTOTO houdt zijn stappen.
 - Meerdere projecten per browser (nu één project; wisselen via exporteren en openen).
 - DEXPI opnieuw importeren (nieuwe revisie van een bestaande tekening) met vergelijking.
 - **Projectinstelling "handkleppen hebben geen eigen tag"** (besluit gebruiker 2026-10-26): voor

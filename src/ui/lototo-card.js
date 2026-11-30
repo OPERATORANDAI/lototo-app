@@ -50,7 +50,7 @@ export function renderLototoCard({ doc, card, t }) {
     card.status === 'usable' ? section(t('lototo.h.approval'), approval(card, t)) : null,
     h('footer', { class: 'card-footer' },
       h('p', {}, t('lototo.disclaimer')),
-      h('p', {}, t('lototo.card.footer.hash', { hash: doc.inputHash }))));
+      h('p', {}, t('lototo.card.footer.hash', { hash: doc.inputHash, output: doc.outputHash ?? t('lototo.none') }))));
 }
 
 function titleBlock(doc, x, t) {
@@ -84,14 +84,16 @@ function headerGrid(doc, x, t) {
     used: doc.layers.used.map(layerName).join(', '),
     notIncluded: doc.layers.notIncluded.map((l) => t(l.present ? 'lototo.layer.presentNotUsed' : 'lototo.layer.notPresent', { layer: layerName(l.id) })).join(', ') || none,
   });
-  const hash = doc.inputHash.replace(/^sha256:/, '');
+  const short = (value) => h('span', { class: 'strong mono', title: value }, value.replace(/^sha256:/, '').slice(0, 8));
   return h('div', { class: 'header-grid' },
     field(t('lototo.card.f.installation'), h('span', { class: 'strong' }, installation)),
     field(t('lototo.card.f.permit'), h('span', { class: 'write-in' })),
     field(t('lototo.card.f.drawing'), drawings),
     field(t('lototo.card.f.asBuilt'), asBuilt),
     field(t('lototo.card.f.generatedAt'), h('span', { class: 'strong' }, formatDateTime(doc.generatedAt, t.language))),
-    field(t('lototo.card.f.inputHash'), h('span', { class: 'strong mono', title: doc.inputHash }, hash.slice(0, 8))),
+    field(t('lototo.card.f.version'), h('span', { class: 'strong' }, doc.appVersion ? t('lototo.madeWith', { version: doc.appVersion }) : none)),
+    field(t('lototo.card.f.inputHash'), short(doc.inputHash)),
+    field(t('lototo.card.f.outputHash'), doc.outputHash ? short(doc.outputHash) : none),
     field(t('lototo.card.f.layers'), layers, 'wide'));
 }
 
@@ -292,7 +294,7 @@ function tryOutTable(card, x, t, energyIcon, energyName) {
 
 function approval(card, t) {
   return [
-    h('p', { class: 'note' }, t('lototo.approval.text')),
+    h('p', { class: 'note' }, t('lototo.approval.text'), ' ', t('lototo.approval.sameHashes')),
     card.warnings.length + card.dexpiValves.length > 0 ? h('div', { class: 'approval-check' }, tick(), t('lototo.card.approval.warnings')) : null,
     h('div', { class: 'sign-grid' }, ['name', 'role', 'date', 'signature'].map((f) => h('div', {}, t(`lototo.card.approval.${f}`)))),
   ];

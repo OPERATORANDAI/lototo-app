@@ -34,7 +34,8 @@ import { renderLototoCard } from './lototo-card.js';
 import { renderChooseEquipment, renderLototoCardStep } from './lototo-step.js';
 import { drawingViewer, renderPidEntry } from './pid-entry.js';
 import { loadResources } from './resources.js';
-import { openProjectStore } from './storage.js';
+import { startOffline } from './offline.js';
+import { isNewerVersion, openProjectStore } from './storage.js';
 
 const LANGUAGE_KEY = 'lototo.uiLanguage';
 // Only used when the texts themselves could not be loaded.
@@ -71,7 +72,7 @@ const state = {
 // dirty: a change that is not saved yet. stored/problem: the stored project that did not open and why.
 const storage = { store: null, status: 'loading', reason: null, dirty: false, stored: null, problem: null };
 // No saving at all while one of these lasts; after 'writeFailed' the next change tries again.
-const SAVING_STOPPED = new Set(['unavailable', 'readFailed', 'invalid', 'conflict']);
+const SAVING_STOPPED = new Set(['unavailable', 'readFailed', 'invalid', 'conflict', 'newerVersion']);
 const STORAGE_PROBLEMS = new Set([...SAVING_STOPPED, 'writeFailed']);
 
 const tr = (language) => (translators[language] ??= createTranslator({ messages: res.messages[language], glossary: res.glossary, language }));
@@ -184,7 +185,8 @@ async function openStoredProject() {
   if (!record) return null;
   try {
     const project = checkProjectData(record.project, res.schema);
-    setStorage('saved');
+    // Saved by a newer version of the app than this tab runs: shown, never saved over.
+    setStorage(isNewerVersion(record) ? 'newerVersion' : 'saved');
     return project;
   } catch (error) {
     if (!(error instanceof ProjectFileError)) throw error;
@@ -229,6 +231,43 @@ function setStorage(status, reason = null) {
   if (STORAGE_PROBLEMS.has(status) && !wasProblem && state.project) openStorageDialog();
 }
 
+// ---------- offline use and new versions (CLAUDE.md step 8) ----------
+
+let offline = { state: { supported: false, dev: false, devTest: false, active: false, updateReady: false, online: true }, control: null };
+
+function setOffline(next) {
+  offline.state = next;
+  document.querySelector('.offline-area')?.replaceWith(offlineArea(ui()));
+  document.querySelector('header.bar')?.classList.toggle('with-notices', hasNotices());
+}
+
+// With a notice in the header it has less room: the CSS then makes the other parts more compact.
+const hasNotices = () => offline.state.updateReady || !offline.state.online || offline.state.devTest;
+
+// The header shows a waiting new version (with a button), that the browser is offline and
+// whether the app is stored for offline use; never a reassurance that is not true.
+function offlineArea(t) {
+  const s = offline.state;
+  return h('div', { class: 'offline-area' },
+    s.updateReady ? h('button', { type: 'button', class: 'badge warn update-button', onclick: requestUpdate }, icon('arrow', { size: 14 }), t('ui.update.available')) : null,
+    s.online ? null : h('span', { class: s.active ? 'badge offline' : 'badge bad offline', role: 'status', title: t('ui.offline.title') },
+      t(s.active ? 'ui.offline.works' : 'ui.offline.notStored')),
+    s.devTest ? h('span', { class: 'badge', title: t('ui.offline.devTestTitle') }, t('ui.offline.devTest')) : null);
+}
+
+// Never lose work: with changes that are not saved in this browser yet, the button explains
+// instead of reloading.
+function requestUpdate() {
+  const t = ui();
+  if (storage.dirty || saving || pendingSave) {
+    showDialog(t('ui.update.title'), [h('p', {}, t('ui.update.unsaved'))], [
+      { label: t('ui.menu.export'), secondary: true, onclick: openExportDialog },
+    ]);
+    return;
+  }
+  offline.control?.applyUpdate();
+}
+
 function storageBadge(t) {
   if (STORAGE_PROBLEMS.has(storage.status)) {
     return h('button', { type: 'button', class: 'badge bad storage-badge', onclick: openStorageDialog },
@@ -248,7 +287,7 @@ function openStorageDialog() {
   ], [
     stored ? { label: t('ui.storage.exportStored'), secondary: true, onclick: () => downloadText(serializeProject(stored), projectFileName(stored), 'application/json') } : null,
     { label: t('ui.menu.export'), secondary: true, onclick: openExportDialog },
-    status === 'conflict' ? { label: t('ui.storage.reload'), onclick: () => window.location.reload() } : null,
+    status === 'conflict' || status === 'newerVersion' ? { label: t('ui.storage.reload'), onclick: () => window.location.reload() } : null,
   ]);
 }
 
@@ -748,7 +787,7 @@ function header(t, ready) {
     i > 0 ? h('li', { class: 'step-sep', 'aria-hidden': 'true' }, icon('chevron', { size: 16 })) : null,
     stepButton(step, i),
   ]);
-  return h('header', { class: 'bar' },
+  return h('header', { class: hasNotices() ? 'bar with-notices' : 'bar' },
     h('div', { class: 'brand' }, icon('lock', { size: 20 }), t('ui.title')),
     installation ? h('div', { class: 'installation' }, installation) : null,
     h('nav', { class: 'stepper', 'aria-label': t('ui.steps') }, h('ol', {}, steps)),
@@ -761,9 +800,10 @@ function header(t, ready) {
         h('hr'),
         menuButton(t('ui.newProject'), () => replaceProject(emptyProject(t('ui.newProjectName')))),
         menuButton(t('ui.loadExample'), () => replaceProject(structuredClone(res.example))))),
+    offlineArea(t),
     storageBadge(t),
-    h('label', { class: 'language' }, t('ui.language'),
-      h('select', { onchange: (e) => setLanguage(e.target.value) },
+    h('label', { class: 'language' }, h('span', { class: 'label-text' }, t('ui.language')),
+      h('select', { 'aria-label': t('ui.language'), title: t('ui.language'), onchange: (e) => setLanguage(e.target.value) },
         SUPPORTED_LANGUAGES.map((lang) => h('option', { value: lang, selected: lang === state.uiLanguage }, lang.toUpperCase())))));
 }
 
@@ -941,6 +981,8 @@ async function main() {
   const stored = await openStoredProject();
   setProject(stored ?? structuredClone(res.example), { persist: stored === null && storage.status === 'loading' });
   if (STORAGE_PROBLEMS.has(storage.status)) openStorageDialog();
+  offline.control = startOffline({ onChange: setOffline });
+  setOffline(offline.control.state());
 }
 
 // Leaving the page with a change that is not saved asks first (the browser's own question).

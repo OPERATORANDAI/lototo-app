@@ -70,6 +70,8 @@ class Renderer {
     this.line(`- ${t('lototo.f.status')}: **${t('lototo.status.concept')}**`);
     this.line(`- ${t('lototo.f.generatedAt')}: ${formatDateTime(doc.generatedAt, t.language, { timeZone: this.timeZone })}`);
     this.line(`- ${t('lototo.f.inputHash')}: \`${doc.inputHash}\``);
+    if (doc.outputHash) this.line(`- ${t('lototo.f.outputHash')}: \`${doc.outputHash}\``);
+    if (doc.appVersion) this.line(`- ${t('lototo.madeWith', { version: doc.appVersion })}`);
   }
 
   drawings() {
@@ -277,6 +279,7 @@ class Renderer {
     const { t } = this;
     this.heading(t('lototo.h.approval'));
     this.line(t('lototo.approval.text'));
+    this.line(t('lototo.approval.sameHashes'));
     this.line('');
     this.line(t('lototo.approval.fields'));
     this.line('');

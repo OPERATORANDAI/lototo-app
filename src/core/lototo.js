@@ -1,15 +1,17 @@
 // Builds a language-neutral draft LOTOTO document from the isolation result.
 // The document holds ids, enum values and issue codes only; text comes from the renderer and
 // i18n. Steps follow the order fixed in CLAUDE.md "Eisen voor de LOTOTO-weergave".
-// Status is always CONCEPT; approval is tracked separately against the input hash.
+// Status is always CONCEPT; approval is tracked separately against the input hash and the output
+// hash (the LOTOTO itself), never against the app version (CLAUDE.md step 8).
 import { layersNotIncluded, LAYERS_USED } from './completeness.js';
 import { verifyDrawingFiles } from './drawing-file.js';
 import { AUTO_NUMBER_PREFIX, isAutoNumbered } from './edit.js';
-import { inputHash as computeInputHash } from './hash.js';
+import { inputHash as computeInputHash, outputHash as computeOutputHash } from './hash.js';
 import { generateIsolation } from './isolation.js';
 import { hasErrors, sortIssues } from './issues.js';
 import { HEADER_DESTINATIONS, ID_COLLECTIONS, drawingSummary, isPressureGauge, itemsOf } from './model.js';
 import { compareStrings } from './order.js';
+import { VERSION } from '../version.js';
 
 export const LOTOTO_FORMAT = 'lototo/1';
 
@@ -22,9 +24,11 @@ const MOTOR_DRIVEN_EQUIPMENT = new Set(['pump', 'compressor', 'fan', 'agitator']
 // Drives that can keep stored energy after isolation (accumulator, air receiver).
 const STORED_ENERGY_KINDS = ['pneumatic', 'hydraulic'];
 
-export async function generateLototo(project, targetId, schema, { generatedAt }) {
+// The document carries the app version that made it (for an audit) and its output hash.
+export async function generateLototo(project, targetId, schema, { generatedAt, appVersion = VERSION }) {
   const isolation = withFileIssues(generateIsolation(project, targetId, schema), await verifyDrawingFiles(project));
-  return buildLototo(project, isolation, { generatedAt, inputHash: await computeInputHash(project) });
+  const doc = buildLototo(project, isolation, { generatedAt, inputHash: await computeInputHash(project) });
+  return { ...doc, appVersion, outputHash: await computeOutputHash(doc) };
 }
 
 // A drawing file that does not match its recorded hash blocks every LOTOTO, like any other
@@ -97,6 +101,48 @@ function targetFirst(a, b, targetId) {
   if (a === targetId) return -1;
   if (b === targetId) return 1;
   return compareStrings(a, b);
+}
+
+// What an approval needs to remember of a LOTOTO, to show later what changed: the isolation
+// points and every issue (code, refs, params), with the number of sections and steps.
+export function lototoSummary(doc) {
+  const issues = [
+    ...(doc.issueGroups ?? []).flatMap((g) => [g.main, ...g.related]),
+    ...(doc.dexpiValves ?? []).map((v) => ({ code: DEXPI_VALVE_ISSUE, refs: [v.id], params: { type: v.type, sourceType: v.sourceType } })),
+  ].map((i) => ({ code: i.code, refs: [...i.refs], ...(i.params && Object.keys(i.params).length > 0 ? { params: i.params } : {}) }));
+  return {
+    isolationPoints: (doc.isolationPoints ?? []).map((p) => p.id),
+    issues: issues.sort((a, b) => compareStrings(issueKey(a), issueKey(b))),
+    sections: (doc.sections ?? []).length,
+    steps: (doc.steps ?? []).length,
+  };
+}
+
+const issueKey = (i) => JSON.stringify([i.code, i.refs, i.params ?? null]);
+
+// Compares a LOTOTO made now with the one that was approved (a stored document with inputHash,
+// outputHash, appVersion and summary). The app version does not decide: the outcome does.
+//   inputChanged  the input is different: the approval lapses (existing rule)
+//   unchanged     same input and same LOTOTO, possibly made with another app version
+//   changed       same input, different LOTOTO (other isolation logic): the approval lapses,
+//                 with what changed
+export function compareWithApproved(approved, current) {
+  const versions = { from: approved.appVersion ?? null, to: current.appVersion ?? null };
+  if (approved.inputHash !== current.inputHash) return { state: 'inputChanged', ...versions };
+  if (approved.outputHash === current.outputHash) return { state: 'unchanged', ...versions };
+  const before = approved.summary ?? { isolationPoints: [], issues: [], sections: 0, steps: 0 };
+  const after = lototoSummary(current);
+  const minus = (a, b, key = (x) => x) => a.filter((x) => !b.some((y) => key(y) === key(x)));
+  return {
+    state: 'changed',
+    ...versions,
+    changes: {
+      isolationPoints: { added: minus(after.isolationPoints, before.isolationPoints), removed: minus(before.isolationPoints, after.isolationPoints) },
+      issues: { added: minus(after.issues, before.issues, issueKey), removed: minus(before.issues, after.issues, issueKey) },
+      sections: { before: before.sections, after: after.sections },
+      steps: { before: before.steps, after: after.steps },
+    },
+  };
 }
 
 // Approval state of a stored document against the current project hash.

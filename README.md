@@ -32,6 +32,31 @@ gebruik ervan. De software wordt geleverd zonder enige garantie (zie [LICENSE](L
   project is saved in that browser (IndexedDB) and can be exported and opened as a JSON project
   file. Browser storage is per browser and per computer; export the project to keep or share it.
 
+## Offline use
+
+After the app has been opened once, it works fully without a network, also after restarting the
+browser: a service worker (`sw.js`) keeps a copy of every file of the app. It never touches the
+project data (that stays in IndexedDB) and sends nothing anywhere. The header shows when the
+browser is offline.
+
+A new version never switches by itself while you work. The header then shows "New version
+available – reload"; you choose the moment. With changes that are not saved in the browser yet,
+the button does not reload but explains why. A tab running an older version never saves over a
+project saved by a newer version.
+
+## Version and fingerprints
+
+Every LOTOTO shows the app version that made it ("Made with LOTOTO generator v0.1.0"), its
+**input fingerprint** (the project data it was made from) and its **output fingerprint** (the
+LOTOTO itself: isolation points, sections, steps and issues, without date, language or version).
+An approval stays valid only with the same input and output fingerprint. The version number is
+for traceability; whether an approval is still valid is decided by the outcome, never by the
+version number. The Dutch and the English LOTOTO have the same output fingerprint.
+
+Versions follow semver, 0.x until the first publication; any change to the isolation logic raises
+at least the minor version. The version is set with `node scripts/version.js <version>`
+(package.json is the source; `src/version.js` and `sw.js` follow).
+
 ## Development
 
 No build step and no dependencies. Node.js 22+ is only needed for development.
@@ -41,6 +66,10 @@ Run the app locally (ES modules do not load from `file://`), then open http://lo
 ```sh
 npm start
 ```
+
+On the development server the service worker is off, so you always see the files as they are.
+To test offline use, open http://localhost:8000/?sw=on (remembered in that browser; the header
+shows "Service worker on (test)"); switch it off again with `?sw=off`.
 
 Run the tests:
 

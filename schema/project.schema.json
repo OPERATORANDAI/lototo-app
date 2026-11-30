@@ -370,7 +370,32 @@
         "generatedAt": { "type": "string" },
         "inputHash": { "type": "string" },
         "status": { "enum": ["concept", "approved"] },
-        "approval": { "$ref": "#/$defs/signedOff" }
+        "approval": { "$ref": "#/$defs/signedOff" },
+        "outputHash": { "type": "string", "description": "Output hash of the approved LOTOTO; with the input hash it decides whether an approval is still valid, whichever app version made it" },
+        "appVersion": { "type": "string", "description": "App version that made the LOTOTO (traceability only; does not decide validity)" },
+        "summary": {
+          "type": "object",
+          "description": "What the approved LOTOTO contained, to show later what changed",
+          "additionalProperties": false,
+          "properties": {
+            "isolationPoints": { "type": "array", "items": { "type": "string" } },
+            "issues": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["code", "refs"],
+                "additionalProperties": false,
+                "properties": {
+                  "code": { "type": "string" },
+                  "refs": { "type": "array", "items": { "type": "string" } },
+                  "params": { "type": "object" }
+                }
+              }
+            },
+            "sections": { "type": "integer" },
+            "steps": { "type": "integer" }
+          }
+        }
       }
     }
   }

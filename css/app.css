@@ -95,17 +95,17 @@ select, input[type="text"], input[type="date"], input[type="number"] {
 header.bar { flex: none; height: 3.7rem; display: flex; align-items: center; gap: 1rem; padding: 0 1.15rem; background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1.1rem; white-space: nowrap; color: var(--text); }
 .brand .icon { color: var(--accent); }
-.installation { font-size: 0.9rem; color: var(--muted); white-space: nowrap; padding-left: 1rem; border-left: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; max-width: 20rem; }
-.stepper { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
+.installation { font-size: 0.9rem; color: var(--muted); white-space: nowrap; padding-left: 1rem; border-left: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; max-width: 20rem; min-width: 0; flex: 0 1 auto; }
+.stepper { flex: 1 1 auto; display: flex; justify-content: center; min-width: max-content; }
 .stepper ol { display: flex; align-items: center; gap: 0.35rem; list-style: none; margin: 0; padding: 0; }
 .stepper .step-sep { display: flex; color: var(--muted); }
-button.step { background: transparent; border: none; color: var(--text); border-radius: 999px; padding: 0.35rem 1rem 0.35rem 0.35rem; min-height: 2.4rem; }
+button.step { white-space: nowrap; background: transparent; border: none; color: var(--text); border-radius: 999px; padding: 0.35rem 1rem 0.35rem 0.35rem; min-height: 2.4rem; }
 button.step .step-number { display: inline-flex; width: 1.7rem; height: 1.7rem; border-radius: 50%; border: 2px solid var(--muted); align-items: center; justify-content: center; font-size: 0.9rem; }
 button.step.done .step-number { background: var(--ok); border-color: var(--ok); color: #fff; }
 button.step.current { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 button.step.current .step-number { background: var(--accent-text); border-color: var(--accent-text); color: var(--accent); }
 details.menu { position: relative; }
-details.menu summary { cursor: pointer; list-style: none; padding: 0.4rem 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); }
+details.menu summary { white-space: nowrap; cursor: pointer; list-style: none; padding: 0.4rem 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); }
 details.menu summary::-webkit-details-marker { display: none; }
 details.menu summary::after { content: " ▾"; }
 .menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; display: grid; gap: 0.35rem; padding: 0.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 16px rgb(0 0 0 / 0.15); min-width: 14rem; }
@@ -465,3 +465,14 @@ svg.schema text.tag.strong { font-weight: 700; font-size: 12px; }
 .import-report { padding: 8px 12px; }
 .import-report summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 td.actions .convert { white-space: nowrap; margin-right: 4px; }
+
+/* offline use and new versions (step 8) */
+.offline-area { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+/* In a full header the notices take two lines rather than squeeze the steps. */
+.offline-area .badge { white-space: normal; max-width: 12rem; line-height: 1.15; text-align: center; }
+.offline-area:empty { display: none; }
+/* A notice in the header: the language label and the storage status make room for it. */
+header.bar.with-notices label.language .label-text { display: none; }
+header.bar.with-notices .storage-badge { white-space: normal; max-width: 10rem; line-height: 1.15; text-align: center; }
+.badge.offline { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.badge.bad.offline { background: var(--error-bg); color: var(--danger-text); border-color: var(--error-line); }
