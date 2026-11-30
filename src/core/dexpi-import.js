@@ -252,7 +252,10 @@ class Importer {
   }
 
   // Equipment, a tee or a line; on a valve, blind or terminal an instrument goes on its line
-  // (validation refuses attachments on valves: it would be unclear on which side they sit).
+  // (validation refuses attachments on valves: it would be unclear on which side they sit). That
+  // move is never silent: placedFromDexpi makes every LOTOTO ask to check the side on site, since
+  // a pressure gauge on the wrong side of a valve can read 0 bar while the other section is still
+  // under pressure (CLAUDE.md step 7b).
   attachment(location, fittings) {
     if (location.kind === 'segment') {
       const line = this.lineOfSegment.get(location.ref);
@@ -268,7 +271,9 @@ class Importer {
     if (node === 'equipment') return location.chamber && this.sideOf.has(location.chamber) ? { attachedTo: id, side: this.sideOf.get(location.chamber) } : { attachedTo: id };
     if (node === 'junction') return { attachedTo: id };
     const line = this.next.lines.filter((l) => l.drawing === this.drawingId && (l.from === id || l.to === id)).map((l) => l.id).sort(compareStrings)[0];
-    return line ? { attachedTo: line } : null;
+    if (!line) return null;
+    const sourceType = this.plant.items.find((i) => i.ref === location.ref)?.dexpiClass;
+    return { attachedTo: line, placedFromDexpi: { from: id, ...(sourceType ? { sourceType } : {}) } };
   }
 
   summary(drawing) {

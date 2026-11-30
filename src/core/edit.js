@@ -65,6 +65,9 @@ function* referenceSlots(project) {
   for (const collection of ['drains', 'vents', 'instruments']) {
     for (const item of itemsOf(project, collection)) yield slot(collection, item, 'attachedTo', item, 'attachedTo');
   }
+  for (const item of itemsOf(project, 'instruments')) {
+    if (item.placedFromDexpi) yield slot('instruments', item, 'placedFromDexpi.from', item.placedFromDexpi, 'from', { soft: true });
+  }
   for (const source of itemsOf(project, 'energySources')) {
     for (let i = 0; i < (source.feeds ?? []).length; i++) yield slot('energySources', source, 'feeds', source.feeds, i);
   }
@@ -78,13 +81,14 @@ function* referenceSlots(project) {
   for (const doc of itemsOf(project, 'documents')) yield slot('documents', doc, 'target', doc, 'target');
 }
 
-function slot(collection, item, field, holder, key) {
-  return { collection, item, field, get: () => holder[key], set: (value) => { holder[key] = value; } };
+function slot(collection, item, field, holder, key, { soft = false } = {}) {
+  return { collection, item, field, soft, get: () => holder[key], set: (value) => { holder[key] = value; } };
 }
 
+// Soft references (where an imported item came from) follow a rename but never block a delete.
 export function referencesTo(project, id) {
   return [...referenceSlots(project)]
-    .filter((s) => s.get() === id && s.item.id !== id)
+    .filter((s) => !s.soft && s.get() === id && s.item.id !== id)
     .map((s) => ({ collection: s.collection, id: s.item.id, field: s.field }));
 }
 
@@ -113,7 +117,8 @@ export function saveItem(project, collection, item, originalId = null) {
   }
   const existing = findItem(project, originalId);
   if (!existing || existing.collection !== collection) throw new EditError('E_EDIT_NOT_FOUND', { id: originalId });
-  const next = renameId(project, originalId, item.id);
+  // Never change the given project, also when the id stays the same (renameId then returns it as is).
+  const next = originalId === item.id ? structuredClone(project) : renameId(project, originalId, item.id);
   next[collection] = next[collection].map((i) => (i.id === item.id ? structuredClone(item) : i));
   return next;
 }
@@ -172,6 +177,25 @@ export function keepUserType(before, after) {
   if (before?.typeFromDexpi !== true || before.type === after.type) return after;
   const { typeFromDexpi, ...rest } = after;
   return rest;
+}
+
+// An instrument placed on a line by a DEXPI import stays marked until the user changes where it is
+// attached (item or side) or confirms the location (confirmPlacement). Saving the form without
+// changing the location keeps the mark.
+export function keepUserPlacement(before, after) {
+  if (!before?.placedFromDexpi || (before.attachedTo === after.attachedTo && before.side === after.side)) return after;
+  const { placedFromDexpi, ...rest } = after;
+  return rest;
+}
+
+// The user checked on site where one instrument sits: the mark goes, for this instrument only
+// (decision of the user 2026-11-30: no button that confirms all moved instruments at once).
+export function confirmPlacement(project, id) {
+  const found = findItem(project, id);
+  if (!found || found.collection !== 'instruments') throw new EditError('E_EDIT_NOT_FOUND', { id });
+  if (!found.item.placedFromDexpi) return project;
+  const { placedFromDexpi, ...rest } = found.item;
+  return saveItem(project, 'instruments', rest, id);
 }
 
 // Starting point for "P&ID toevoegen". A chosen drawing file is attached to the drawing with the

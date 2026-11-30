@@ -52,10 +52,12 @@ export function renderDetails({ project, t, labels, collection, selected, editor
       : table({ project, t, labels, collection, selected, onSelectItem, onAdd, onEdit, onDelete, convertible, onConvert }))));
 }
 
-// The form of an item being edited, shown in place of the table.
-export function renderEditor({ title, form, t, onCancel, onSave }) {
+// The form of an item being edited, shown in place of the table; notice: an optional element
+// above the fields (e.g. an instrument location to check on site).
+export function renderEditor({ title, form, t, notice = null, onCancel, onSave }) {
   return h('form', { class: 'panel-editor', onsubmit: (e) => { e.preventDefault(); onSave(); } },
     h('h3', {}, title),
+    notice,
     h('div', { class: 'scroll editor-fields' }, form.element),
     h('div', { class: 'dialog-actions' },
       h('button', { type: 'button', class: 'secondary', onclick: onCancel }, t('ui.cancel')),

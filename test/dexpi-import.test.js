@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { DexpiError, readDexpi } from '../src/core/dexpi.js';
 import { planDexpiImport, prepareDexpiImport } from '../src/core/dexpi-import.js';
 import { verifyDrawingFiles } from '../src/core/drawing-file.js';
-import { emptyProject, keepUserType } from '../src/core/edit.js';
+import { confirmPlacement, deleteItem, emptyProject, keepUserPlacement, keepUserType, renameId } from '../src/core/edit.js';
 import { inputHash } from '../src/core/hash.js';
 import { generateIsolation } from '../src/core/isolation.js';
 import { generateLototo } from '../src/core/lototo.js';
+import { lototoCard, warningCount } from '../src/core/lototo-card.js';
 import { renderLototoMarkdown } from '../src/core/lototo-render.js';
 import { parseProjectFile, serializeProject } from '../src/core/project-file.js';
 import { validateAgainstSchema } from '../src/core/schema-check.js';
@@ -89,6 +90,10 @@ test('C01: lines between nodes, the reducer taken into its line, open ends as te
   // An instrument on a blind flange goes on its line, one in a nozzle on the equipment.
   assert.deepEqual(project.instruments.map((i) => [i.id, i.type, i.attachedTo]), [
     ['PI4712.01', 'PI', '47126-6'], ['PICSA4712.02', 'PICSA', '47126-12'], ['TICSA4750.03', 'TICSA', 'T4750'],
+  ]);
+  // That move is never silent: the instrument keeps where DEXPI had it (CLAUDE.md step 7b, point 4).
+  assert.deepEqual(project.instruments.map((i) => i.placedFromDexpi ?? null), [
+    { from: 'B-001', sourceType: 'BlindFlange' }, { from: 'B-002', sourceType: 'BlindFlange' }, null,
   ]);
   const report = byId(project, 'drawings', '123-A93').dexpi.notes;
   assert.deepEqual(report.find((n) => n.code === 'I_DEXPI_FITTINGS_IN_LINE').params, { count: 1, names: ['PipeReducer'] });
@@ -209,4 +214,79 @@ test('every official DEXPI 1.x example: imported, schema-valid, deterministic, n
     // A valve type is always either derived (to confirm on site) or unknown (error).
     for (const valve of project.valves) assert.ok(valve.typeFromDexpi === true || valve.type === 'unknown', `${path}: ${valve.id}`);
   }
+});
+
+// ---------- Instruments moved from a valve, blind or terminal (CLAUDE.md step 7b, point 4) ----------
+
+const I01 = '1.3/I01 Measurement/I01V01-VER.EX01.xml';
+
+// The user completes the imported I01 as Controleren asks.
+async function completedI01() {
+  const { project } = await importFixture(I01);
+  const p = structuredClone(project);
+  for (const d of p.drawings) Object.assign(d, { revision: d.revision || 'A', revisionDate: '2026-10-01', asBuiltVerifiedBy: 'A. Operator', asBuiltVerifiedOn: '2026-10-20' });
+  for (const t of p.terminals.filter((x) => x.kind === 'unknown')) t.kind = 'battery-limit';
+  assert.deepEqual(codes(validateProject(p, schema), 'error'), []);
+  return p;
+}
+const movedWarnings = (project, target) => generateIsolation(project, target, schema).issues
+  .filter((i) => i.code === 'W_INSTRUMENT_MOVED_FROM_DEXPI').map((i) => ({ refs: i.refs, params: i.params }));
+
+test('I01: the level gauge on a blind flange is placed on its line, and the tank LOTOTO asks to check on which side it sits', async () => {
+  const project = await completedI01();
+  const gauge = byId(project, 'instruments', 'LI01');
+  assert.deepEqual([gauge.attachedTo, gauge.placedFromDexpi], ['L-001', { from: 'B-001', sourceType: 'BlindFlange' }]);
+  assert.deepEqual(movedWarnings(project, 'T01'), [{ refs: ['LI01'], params: { from: 'B-001', line: 'L-001' } }]);
+  const doc = await generateLototo(project, 'T01', schema, { generatedAt: '2026-11-30T10:00:00Z' });
+  const nl = renderLototoMarkdown(doc, createTranslator({ messages: messages.nl, glossary, language: 'nl' }));
+  // A warning: on the card in "Let op" with a tick box, counted for the approver; in the Markdown
+  // in the list of issues, which the approver acknowledges like every warning.
+  const card = lototoCard(doc);
+  const onCard = card.warnings.flatMap((g) => [g.main, ...g.related]).filter((i) => i.code === 'W_INSTRUMENT_MOVED_FROM_DEXPI');
+  assert.deepEqual(onCard.map((i) => i.refs), [['LI01']]);
+  const withoutIt = lototoCard(await generateLototo(confirmPlacement(project, 'LI01'), 'T01', schema, { generatedAt: '2026-11-30T10:00:00Z' }));
+  assert.equal(warningCount(card), warningCount(withoutIt) + 1);
+  const nlLine = nl.split('\n').find((l) => l.includes('Instrument LI01 zat in DEXPI'));
+  assert.ok(nlLine?.startsWith('- **WAARSCHUWING** — '), nlLine);
+  assert.ok(nlLine.endsWith('Instrument LI01 zat in DEXPI op B-001 (automatisch nummer, niet op de tekening) en is op leiding L-001 (automatisch nummer, niet op de tekening) gezet. Controleer ter plaatse aan welke zijde het zit.'), nlLine);
+  const en = renderLototoMarkdown(doc, createTranslator({ messages: messages.en, glossary, language: 'en' }));
+  assert.ok(en.includes('Instrument LI01 was on B-001 (automatic number, not on the drawing) in DEXPI and has been placed on line L-001 (automatic number, not on the drawing). Check on site on which side it sits.'));
+});
+
+test('confirming the location of one instrument ends its warning and voids an approval; the others stay marked', async () => {
+  const project = await completedI01();
+  project.instruments.push({ ...structuredClone(byId(project, 'instruments', 'LI01')), id: 'LI02', tag: 'LI02' });
+  assert.deepEqual(movedWarnings(project, 'T01').map((w) => w.refs[0]), ['LI01', 'LI02']);
+  const confirmed = confirmPlacement(project, 'LI01');
+  assert.equal(byId(confirmed, 'instruments', 'LI01').placedFromDexpi, undefined);
+  assert.equal(byId(confirmed, 'instruments', 'LI01').attachedTo, 'L-001', 'the location itself is unchanged');
+  assert.deepEqual(movedWarnings(confirmed, 'T01').map((w) => w.refs[0]), ['LI02'], 'only that one instrument is confirmed');
+  assert.notEqual(await inputHash(confirmed), await inputHash(project), 'confirming changes the input, so an approval lapses');
+  assert.ok(byId(project, 'instruments', 'LI01').placedFromDexpi, 'the given project is not changed');
+  assert.equal(confirmPlacement(confirmed, 'LI01'), confirmed, 'confirming again changes nothing');
+  assert.throws(() => confirmPlacement(project, 'T01'), /E_EDIT_NOT_FOUND/);
+});
+
+test('changing where a moved instrument is attached (item or side) ends the mark; saving without a change keeps it', () => {
+  const before = { id: 'PI-1', attachedTo: 'L-1', placedFromDexpi: { from: 'B-1' } };
+  assert.deepEqual(keepUserPlacement(before, { ...before, tag: 'PI-1' }), { ...before, tag: 'PI-1' });
+  assert.deepEqual(keepUserPlacement(before, { ...before, attachedTo: 'L-2' }), { id: 'PI-1', attachedTo: 'L-2' });
+  assert.deepEqual(keepUserPlacement(before, { ...before, side: 'shell' }), { id: 'PI-1', attachedTo: 'L-1', side: 'shell' });
+  assert.deepEqual(keepUserPlacement(null, { id: 'PI-2', attachedTo: 'L-1' }), { id: 'PI-2', attachedTo: 'L-1' });
+});
+
+test('where a moved instrument came from follows a rename but never blocks deleting that item', async () => {
+  const project = await completedI01();
+  const renamed = renameId(project, 'B-001', 'BF-1');
+  assert.equal(byId(renamed, 'instruments', 'LI01').placedFromDexpi.from, 'BF-1');
+  const blind = byId(project, 'blinds', 'B-001');
+  const withoutRefs = structuredClone(project);
+  withoutRefs.lines = withoutRefs.lines.filter((l) => l.from !== blind.id && l.to !== blind.id);
+  assert.doesNotThrow(() => deleteItem(withoutRefs, 'blinds', 'B-001'));
+});
+
+test('a project file without the new field still opens; one with it passes the schema', async () => {
+  assert.deepEqual(validateAgainstSchema(loadExample(), schema), []);
+  const project = await completedI01();
+  assert.deepEqual(validateAgainstSchema(project, schema), []);
 });

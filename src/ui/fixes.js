@@ -36,6 +36,8 @@ export function fixFor(issue) {
     case 'E_SIDE_REQUIRED':
     case 'E_SIDE_UNKNOWN':
       return SIDE_FIELDS.has(issue.params?.field) ? { kind: 'chooseSide', item: issue.refs[0], field: issue.params.field } : null;
+    case 'W_INSTRUMENT_MOVED_FROM_DEXPI':
+      return { kind: 'checkPlacement', collection: 'instruments', item: issue.refs[0], field: 'attachedTo' };
     case 'W_EQUIPMENT_TYPE_FROM_DEXPI':
       return { kind: 'chooseType', collection: 'equipment', item: issue.refs[0], field: 'type' };
     default:

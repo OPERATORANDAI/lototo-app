@@ -8,6 +8,7 @@ import { prepareDexpiImport } from '../core/dexpi-import.js';
 import { base64ToBytes, describeUpload, verifyDrawingFiles } from '../core/drawing-file.js';
 import {
   COLLECTION_DEFS, EditError, deleteItem, drawingDraft, drawingDraftFor, emptyProject, findItem, isAutoNumbered, keepUserType,
+  keepUserPlacement, confirmPlacement,
   newItemId, saveItem,
 } from '../core/edit.js';
 import { projectFindings } from '../core/findings.js';
@@ -554,7 +555,8 @@ function applyFix(fix) {
     case 'addTag':
     case 'chooseConnection':
     case 'chooseSide':
-    case 'chooseType': {
+    case 'chooseType':
+    case 'checkPlacement': {
       const collection = fix.collection ?? findItem(state.project, fix.item)?.collection;
       if (collection) editInPanel(collection, fix.item, fix.field ?? 'tag');
       return;
@@ -606,7 +608,7 @@ function saveEditor(editor, done) {
     const before = editor.isNew || editor.isProject ? null : findItem(state.project, editor.id)?.item;
     const next = editor.isProject
       ? { ...structuredClone(state.project), project: editor.form.value() }
-      : saveItem(state.project, editor.collection, keepUserType(before, editor.form.value()), editor.isNew ? null : editor.id);
+      : saveItem(state.project, editor.collection, keepUserPlacement(before, keepUserType(before, editor.form.value())), editor.isNew ? null : editor.id);
     if (!editor.isProject) state.selected = editor.form.value().id;
     done();
     setProject(next);
@@ -614,6 +616,27 @@ function saveEditor(editor, done) {
     if (!(error instanceof EditError)) throw error;
     editor.form.showError(editMessage(error, labelsOf(state.project)));
   }
+}
+
+// An instrument that a DEXPI import moved from a valve, blind or terminal onto a line: the form
+// says where it came from and offers to confirm this one location after checking it on site.
+// The button names exactly what is confirmed; there is deliberately no "confirm all".
+function placementNotice(editor, t, labels) {
+  if (editor.collection !== 'instruments' || editor.isNew) return null;
+  const item = findItem(state.project, editor.id)?.item;
+  if (!item?.placedFromDexpi) return null;
+  const name = (id) => labels[id] ?? id;
+  const params = { tag: name(item.id), from: name(item.placedFromDexpi.from), line: name(item.attachedTo) };
+  return h('div', { class: 'callout warn placement-notice' },
+    h('p', {}, t('ui.placement.note', params)),
+    h('button', {
+      type: 'button', class: 'secondary',
+      onclick: () => {
+        state.editing = null;
+        state.selected = item.id;
+        setProject(confirmPlacement(state.project, item.id));
+      },
+    }, t('ui.placement.confirm', params)));
 }
 
 // In step 2 the form opens in the side panel, so the schema stays in view.
@@ -791,6 +814,7 @@ function checkStep(t, labels, ready) {
   const editor = state.editing
     ? renderEditor({
       title: state.editing.title, form: state.editing.form, t,
+      notice: placementNotice(state.editing, t, labels),
       onCancel: () => { state.editing = null; render(); },
       onSave: () => saveEditor(state.editing, () => { state.editing = null; }),
     })
@@ -893,6 +917,8 @@ function render() {
     if (state.step === 'check' && state.editing?.focus) {
       state.editing.form.focus(state.editing.focus);
       state.editing.focus = null;
+      // A notice above the fields (e.g. where a moved instrument came from) stays readable.
+      document.querySelector('.panel-editor .placement-notice')?.scrollIntoView({ block: 'start' });
     }
   } catch (error) {
     showFatal(error);

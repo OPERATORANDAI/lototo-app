@@ -315,7 +315,17 @@
         "side": { "$ref": "#/$defs/id", "description": "Required when attachedTo is equipment with sides" },
         "alarms": { "type": "array", "items": { "type": "string" } },
         "interlocks": { "type": "array", "items": { "type": "string" } },
-        "drawing": { "$ref": "#/$defs/id" }
+        "drawing": { "$ref": "#/$defs/id" },
+        "placedFromDexpi": {
+          "type": "object",
+          "description": "Set by a DEXPI import that found the instrument on a valve, blind or terminal and placed it on that item's line; every LOTOTO asks to check on site on which side it sits. Cleared when the user confirms or changes the location.",
+          "required": ["from"],
+          "additionalProperties": false,
+          "properties": {
+            "from": { "$ref": "#/$defs/id", "description": "Id of the valve, blind or terminal the instrument was on in DEXPI" },
+            "sourceType": { "type": "string", "description": "DEXPI class of that item" }
+          }
+        }
       }
     },
 

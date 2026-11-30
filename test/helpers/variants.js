@@ -998,6 +998,21 @@ export const VARIANTS = [
     apply(p) { find(p, 'equipment', 'P-101').type = 'other'; },
     expect: { isolation: { ok: true, points: ['HV-101', 'HV-102'], errors: [], warnings: [], absent: ['W_EQUIPMENT_TYPE_FROM_DEXPI'] } },
   },
+  {
+    id: 'M47', description: 'instrument that DEXPI put on a valve, placed on its line by the import: warning to check on site on which side it sits', target: 'P-101',
+    apply(p) { find(p, 'instruments', 'PI-101').placedFromDexpi = { from: 'NRV-101', sourceType: 'SwingCheckValve' }; },
+    expect: {
+      isolation: {
+        ok: true, points: ['HV-101', 'HV-102'], errors: [],
+        warnings: [{ code: 'W_INSTRUMENT_MOVED_FROM_DEXPI', refs: ['PI-101'], params: { from: 'NRV-101', line: 'L-104' } }],
+      },
+    },
+  },
+  {
+    id: 'M47b', description: 'moved instrument outside the envelope (behind an isolation point): not part of this LOTOTO, no warning', target: 'V-101',
+    apply(p) { find(p, 'instruments', 'PI-101').placedFromDexpi = { from: 'NRV-101', sourceType: 'SwingCheckValve' }; },
+    expect: { isolation: { ok: true, points: ['HV-100', 'HV-101'], errors: [], warnings: [], absent: ['W_INSTRUMENT_MOVED_FROM_DEXPI'] } },
+  },
 ];
 
 export const VARIANT_BY_ID = Object.fromEntries(VARIANTS.map((v) => [v.id, v]));

@@ -4,12 +4,14 @@ Open-source webapp die uit de procesdocumentatie van een installatie automatisch
 **concept-LOTO's** genereert. Bruikbaar voor elk procesbedrijf:
 elk bedrijf voert zijn eigen installatie in. Niet commercieel. Licentie: MIT.
 
-## Status (stand 2026-10-26; pauze van ca. 12 dagen, hervatten rond 2026-11-07)
+## Status (stand 2026-11-30)
 Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde".
 
 - 2026-11-30: SOP uit het project gehaald (besluit gebruiker); repo hernoemd naar lototo-app; DB_NAME bewust ongewijzigd.
+- 2026-11-30: open punten uit 7b bevestigd door de gebruiker (zie de keuzes van stap 7b); punt 4
+  aangepast: een verplaatst instrument geeft nu een warning `W_INSTRUMENT_MOVED_FROM_DEXPI`.
 
-**Klaar** (alles gecommit en gepusht naar `main`, 399 tests groen, browsercontrole gedaan)
+**Klaar** (alles gecommit en gepusht naar `main`, 409 tests groen, browsercontrole gedaan)
 - Stap 1–4: schema, validatie, graaf, isolatie-algoritme met alle beslissingen 1–11, LOTOTO-document,
   NL/EN, Markdown-export.
 - Stap 5 (5a–5d): drie schermen (Documenten, Controleren, LOTOTO maken), P&ID toevoegen met
@@ -21,10 +23,10 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
   (`test/fixtures/dexpi/`, CC BY 4.0); `scripts/dexpi.js` toont wat herkend is.
 - Stap 7b: DEXPI 1.x inlezen in het project (voorvertoning, importverslag, herstelknoppen,
   "Omzetten naar aftap/vent", kader "Kleptype uit DEXPI – bevestig ter plaatse").
-- Faalvarianten M1…M46 en F1…F8 (`test/helpers/variants.js`).
+- Faalvarianten M1…M47 en F1…F8 (`test/helpers/variants.js`).
 
 **Volgende stappen** (volgorde besloten door de gebruiker, 2026-10-26)
-1. **Stap 8: offline werken** (service worker, app bruikbaar zonder netwerk). Eerst plan voorleggen.
+1. **Stap 8: offline werken** — de volgende stap. (service worker, app bruikbaar zonder netwerk). Eerst plan voorleggen.
 2. **Stap 7c: DEXPI 2.0** (`<Model>`-formaat, naar hetzelfde tussenmodel als 1.x; kruiscontrole:
    `test/fixtures/dexpi/2.0/reference_pid.xml` moet hetzelfde project geven als 1.3 C01). Tot dan
    wordt een 2.0-bestand geweigerd met uitleg.
@@ -32,19 +34,8 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
    voorleggen: invoerformaat, koppeling aan leidingen, massabalanscontrole, en wat dit voor de
    LOTOTO betekent (bv. double block & bleed, afkoelen, restdruk).
 
-**Open punten (wachten op oordeel van de gebruiker)**
-- Keuzes uit 7b die de gebruiker nog niet expliciet heeft bevestigd:
-  1. Doelapparaat zonder tag → error `E_UNTAGGED_TARGET`; ander onderdeel zonder tag binnen de
-     grens → warning `W_UNTAGGED_ITEM`.
-  2. "Omzetten naar aftap/vent" weigert zolang er iets aan de aftak hangt (in C01: drukmeter
-     PI4712.01 op de blindflens). Alternatief: in het venster expliciet laten kiezen om het te
-     verplaatsen. Aandachtspunt: een drukmeter achter een gesloten aftapklep ziet de sectiedruk
-     niet altijd.
-  3. Fitting aan een leidingeinde (plug, trechter) → terminal `unknown` met de DEXPI-klasse;
-     leeg leidingstuk zonder onderdelen en aansluitingen wordt niet overgenomen.
-  4. Instrument op een klep, blind of terminal → op de leiding ervan.
-  5. Fouten per isolatiepunt verschijnen bij Controleren pas als de structuurfouten weg zijn
-     (bestaand gedrag).
+**Open punten**
+- Geen keuzes die op het oordeel van de gebruiker wachten.
 - Bekende beperkingen:
   - Bij grote ingelezen tekeningen wordt het automatisch ingedeelde schema klein (geen zoom/pan).
   - De melding `E_SIDE_REQUIRED` noemt het veld technisch ("toSide"); kan vriendelijker.
@@ -475,8 +466,7 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
        (leidingnummer en diameter samengevoegd, bv. "DN 80 / DN 50"); aan een leidingeinde worden ze
        een terminal `unknown` met de DEXPI-klasse. Een leidingstuk zonder onderdelen en zonder
        aansluitingen wordt niet overgenomen (staat in het verslag).
-     - Instrument op een klep, blind of terminal → op de leiding ervan (validatie weigert bijlagen op
-       een klep); op een nozzle → op het apparaat (met zijde uit de chamber).
+     - Instrument op een nozzle → op het apparaat (met zijde uit de chamber).
      - **Isolatieklep of blind zonder tag → error** `E_UNTAGGED_ISOLATION_POINT` (met
        `_NUMBERED`: leidingnummer en DEXPI-volgnummer, bv. "leiding 47124, C4"), knop "Tag
        invullen"; doelapparaat zonder tag → error `E_UNTAGGED_TARGET`; ander onderdeel zonder tag
@@ -496,6 +486,38 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
        dan wordt het geweigerd met de lijst: de app verplaatst niets uit zichzelf.
      - De SHA-256 van het DEXPI-bestand staat op elke LOTOTO bij de tekeninggegevens; alleen die
        telt mee voor de invoerhash. Export: vinkje "Tekening- en DEXPI-bestanden weglaten".
+     **Bevestigd door gebruiker 2026-11-30** (waren open punten):
+     1. Doelapparaat zonder tag → error `E_UNTAGGED_TARGET`; ander onderdeel zonder tag binnen de
+        grens → warning `W_UNTAGGED_ITEM`.
+     2. "Omzetten naar aftap/vent" weigert zolang er iets aan de aftak hangt (bv. drukmeter
+        PI4712.01 op de blindflens in C01). De app verplaatst niets uit zichzelf.
+     3. Fitting aan een leidingeinde (plug, trechter) → terminal `unknown` met de DEXPI-klasse; een
+        leeg leidingstuk zonder onderdelen en aansluitingen wordt niet overgenomen (wel in het
+        importverslag).
+     4. **Instrument op een klep, blind of terminal** → op de leiding ervan (validatie weigert
+        bijlagen op een klep), maar **niet stil**: het instrument krijgt `placedFromDexpi`
+        (`from` = id van de klep/blind/terminal, `sourceType` = DEXPI-klasse) en elke LOTOTO
+        waarin het binnen de grens valt, krijgt per instrument de warning
+        `W_INSTRUMENT_MOVED_FROM_DEXPI` ("Instrument {tag} zat in DEXPI op {onderdeel} en is op
+        leiding {leiding} gezet. Controleer ter plaatse aan welke zijde het zit."), op de kaart onder
+        "Let op" met afvinkvakje en in de Markdown bij de meldingen. **Reden:** een klep scheidt twee
+        secties. Staat een drukmeter op de verkeerde zijde, dan toont de druk-try-out mogelijk 0 bar
+        terwijl de sectie aan de andere kant nog onder druk staat (restdruk ingesloten gas, pV = nRT).
+        - Bij Controleren knop "Plaats controleren": opent het instrument in Details / bewerken met de
+          cursor in "Zit op". Het formulier toont waar het vandaan komt, met de knop "Plaats
+          gecontroleerd: {tag} zit op leiding {leiding}" (`confirmPlacement`). Alleen per instrument,
+          zonder naam en datum; er is bewust geen knop om alle verplaatste instrumenten tegelijk te
+          bevestigen (zelfde reden als bij het kleptype: voorkomt blind aanklikken).
+        - Het merkteken verdwijnt ook als de gebruiker "Zit op" of de zijde wijzigt
+          (`keepUserPlacement`), niet bij opslaan zonder wijziging. Bevestigen wijzigt de invoer,
+          dus een goedkeuring vervalt.
+        - `from` volgt een hernoeming maar blokkeert het verwijderen van dat onderdeel niet (zachte
+          verwijzing). Schema: optioneel veld, daarom geen nieuwe `schemaVersion` (bestaande
+          bestanden blijven geldig).
+        - Varianten M47, M47b. In de officiële voorbeelden: C01, C02 en I13 (instrument achter een
+          isolatieklep, buiten elke grens: geen warning), I01 (LI01, LOTOTO T01) en I03 (LICSA03,
+          LOTOTO E-001).
+     5. Fouten per isolatiepunt verschijnen bij Controleren pas als de structuurfouten weg zijn.
    - 7c. DEXPI 2.0-lezer naar hetzelfde tussenmodel (kruiscontrole: 2.0-referentie = 1.3 C01).
    Keuzes:
    - Alleen klassen uit de DEXPI-specificatie worden herkend (`src/core/dexpi-classes.js`). Niet

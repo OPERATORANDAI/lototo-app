@@ -45,9 +45,9 @@ export function generateIsolation(project, targetId, schema) {
   const additionalEquipment = checkInsideNodes(graph, walk, targetId, issues);
   checkTerminals(graph, walk, issues);
   checkUntagged(graph, walk, targetId, points, internal, issues);
-  checkImported(graph, walk, points, issues);
   const { energySources, failOpenValves } = collectEnergySources(graph, walk, points, feeding, issues);
   const { sections, instruments } = buildSections(project, graph, walk, targetId, feeding, issues);
+  checkImported(project, graph, walk, points, instruments, issues);
 
   const drains = sorted(sections.flatMap((s) => s.drains));
   const vents = sorted(sections.flatMap((s) => s.vents));
@@ -262,8 +262,16 @@ function checkUntagged(graph, walk, targetId, points, internal, issues) {
 // What a DEXPI import derived and the user has not set: the type of each isolation valve is
 // confirmed on site, one tick box per valve (decision of the user 2026-10-26: no general "correct"
 // button, so the valves are never ticked off all at once); equipment whose DEXPI class has no
-// matching type is "other", and its energy sources are checked by hand.
-function checkImported(graph, walk, points, issues) {
+// matching type is "other", and its energy sources are checked by hand. An instrument that DEXPI
+// put on a valve, blind or terminal was placed on a line of it: on which side it sits is checked
+// on site, one tick box per instrument (a pressure gauge on the wrong side of a valve can read
+// 0 bar while the other section is still under pressure; decision of the user 2026-11-30).
+function checkImported(project, graph, walk, points, instruments, issues) {
+  const inEnvelope = new Set(instruments);
+  for (const item of itemsOf(project, 'instruments')) {
+    if (!inEnvelope.has(item.id) || !item.placedFromDexpi) continue;
+    issues.push(issue(WARNING, 'W_INSTRUMENT_MOVED_FROM_DEXPI', [item.id], { from: item.placedFromDexpi.from, line: item.attachedTo }));
+  }
   for (const { ref, kind } of points) {
     const { item } = graph.node(ref);
     if (kind === 'valve' && item.typeFromDexpi === true) {

@@ -155,3 +155,11 @@ test('drawing draft without file, or with an unusable name', () => {
   assert.deepEqual(drawingDraftFor(loadExample(), { ...upload(null), suggestedNumber: null }, null).numberFromFileName, undefined);
   assert.equal(errorCode(() => drawingDraftFor(loadExample(), upload('X'), 'P-101')), 'E_EDIT_NOT_FOUND');
 });
+
+test('saving an item without a changed id does not change the given project', () => {
+  const project = loadExample();
+  const before = structuredClone(project);
+  const next = saveItem(project, 'instruments', { ...project.instruments[0], type: 'PT' }, project.instruments[0].id);
+  assert.deepEqual(project, before);
+  assert.equal(next.instruments[0].type, 'PT');
+});

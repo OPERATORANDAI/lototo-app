@@ -23,7 +23,7 @@ const CSV_FIELDS = new Set(['alarms', 'interlocks']);
 // Side fields and the field naming the equipment they belong to.
 const SIDE_OF = { fromSide: ['from'], toSide: ['to'], side: ['attachedTo', 'section'] };
 // Set by the drawing upload or the DEXPI import, not typed in a form; the draft keeps their values.
-const HIDDEN_FIELDS = new Set(['drawing.file', 'drawing.numberFromFileName', 'drawing.source', 'drawing.dexpi', 'valve.typeFromDexpi']);
+const HIDDEN_FIELDS = new Set(['drawing.file', 'drawing.numberFromFileName', 'drawing.source', 'drawing.dexpi', 'valve.typeFromDexpi', 'instrument.placedFromDexpi']);
 const ID_REF = '#/$defs/id';
 const DATE_REF = '#/$defs/date';
 

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { branchAt, convertBranch } from '../src/core/branch.js';
 import { prepareDexpiImport } from '../src/core/dexpi-import.js';
-import { EditError, emptyProject } from '../src/core/edit.js';
+import { EditError, emptyProject, keepUserPlacement } from '../src/core/edit.js';
 import { generateIsolation } from '../src/core/isolation.js';
 import { validateProject } from '../src/core/validate.js';
 import { C01, readFixture } from './helpers/dexpi.js';
@@ -28,7 +28,9 @@ test('C01 drain branch (tee, ball valve, blind flange): refused while the pressu
 
 test('C01 drain branch, gauge moved first: becomes a drain on the tee; valve, lines and blind flange are gone', async () => {
   const project = await c01();
-  project.instruments.find((i) => i.id === 'PI4712.01').attachedTo = 'T-003';
+  // As in the form: moving the gauge clears the mark that DEXPI placed it (keepUserPlacement).
+  const gauge = project.instruments.find((i) => i.id === 'PI4712.01');
+  project.instruments[project.instruments.indexOf(gauge)] = keepUserPlacement(gauge, { ...gauge, attachedTo: 'T-003' });
   assert.deepEqual(branchAt(project, 'V-005'), {
     valve: 'V-005', host: 'T-003', hostCollection: 'junctions', side: undefined,
     removed: ['V-005', '47126-5', '47126-6', 'B-001'], end: { collection: 'blinds', id: 'B-001' },
