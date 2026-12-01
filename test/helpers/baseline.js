@@ -17,9 +17,13 @@ import { loadExample, schema } from './project.js';
 import { DRAWING_FILE_VARIANTS, VARIANTS } from './variants.js';
 
 const GENERATED_AT = '2026-12-01T12:00:00.000Z';
-// Filled in by the user after a DEXPI import (never read from DEXPI); without it every LOTOTO
-// of an imported drawing is refused, which would hide changes to the isolation logic.
-const SIGNED_DRAWING = { revisionDate: '2026-10-01', asBuiltVerifiedBy: 'A. Operator', asBuiltVerifiedOn: '2026-10-20' };
+// TEST DATA ONLY – NOT REAL. The user fills these in after a DEXPI import; the app never reads
+// them from DEXPI and never fills them in itself (test/lototo-baseline-data.test.js). Without them
+// every LOTOTO of an imported drawing is refused, which would hide changes to the isolation logic.
+// The text fields say so themselves, so they cannot pass for a real verification anywhere.
+export const TEST_MARK = 'TEST – niet echt';
+export const TEST_REVISION = `${TEST_MARK} (A)`;
+export const TEST_SIGNED_DRAWING = { revisionDate: '2026-10-01', asBuiltVerifiedBy: TEST_MARK, asBuiltVerifiedOn: '2026-10-20' };
 
 async function lototosOf(project) {
   const result = {};
@@ -37,10 +41,14 @@ function variantProject(variant) {
   return project;
 }
 
-async function dexpiProject(path) {
+export function signForTest(project) {
+  for (const d of project.drawings) Object.assign(d, { revision: d.revision || TEST_REVISION, ...TEST_SIGNED_DRAWING });
+}
+
+export async function dexpiProject(path) {
   try {
     const { project } = await prepareDexpiImport(emptyProject('baseline'), path.split('/').pop(), readFixture(path));
-    for (const d of project.drawings) Object.assign(d, { revision: d.revision || 'A', ...SIGNED_DRAWING });
+    signForTest(project);
     return { project };
   } catch (error) {
     // A refused import is part of the baseline too (its reason).

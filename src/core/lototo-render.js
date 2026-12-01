@@ -366,6 +366,9 @@ class Renderer {
       const { path = '', property } = issue.params ?? {};
       params.path = `${path}${property === undefined ? '' : `/${property}`}` || '/';
     }
+    // A missing side names the sides of that equipment, looked up in the document's side list
+    // (the issue itself is unchanged); without sides, a general example.
+    if (issue.code === 'E_SIDE_REQUIRED') params.sides = this.sideChoice(issue.params?.node);
     // Some messages read differently by what they are about (a line, an attachment, an override);
     // only the text differs, the code and parameters stay the same.
     const variant = MESSAGE_VARIANTS[issue.code]?.(issue.params ?? {});
@@ -412,6 +415,25 @@ class Renderer {
     const { t } = this;
     if (t.has(`term.side.${side}`)) return t(`term.side.${side}`);
     return this.doc.sideDescriptions?.[`${equipment}#${side}`] ?? `${t('term.side')} ${side}`;
+  }
+
+  // The sides of one equipment as a choice: "Chamber-1 or Chamber-2". A side with a glossary term
+  // is named by it, with its description from the input after it; otherwise its description,
+  // otherwise its id. Equipment without sides gets the general example.
+  sideChoice(equipment) {
+    const { t } = this;
+    const prefix = `${equipment}#`;
+    const names = Object.entries(this.doc.sideDescriptions ?? {})
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([key, description]) => {
+        const side = key.slice(prefix.length);
+        if (!t.has(`term.side.${side}`)) return description || side;
+        const term = t(`term.side.${side}`);
+        return description ? `${term} (${description})` : term;
+      });
+    if (names.length === 0) return t('issue.sideExample');
+    if (names.length === 1) return names[0];
+    return `${names.slice(0, -1).join(', ')} ${t('lototo.or')} ${names.at(-1)}`;
   }
 
   // Parts of one line number (split by a junction) are named once.

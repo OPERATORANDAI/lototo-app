@@ -3,6 +3,7 @@
 // Only the P&ID can be added in this version; the other layers are announced, not faked.
 import { LAYER_ROLES, LAYERS, completeness } from '../core/completeness.js';
 import { formatDate } from '../core/format.js';
+import { sideDescriptionsOf } from '../core/lototo.js';
 import { formatIssue } from '../core/lototo-render.js';
 import { itemsOf } from '../core/model.js';
 import { h } from './dom.js';
@@ -22,7 +23,7 @@ export function renderDocuments({ project, t, labels, readiness, onAddPid, onMan
       h('div', { class: 'doc-grid' }, LAYERS.map((layer) => layer === 'pid'
         ? pidCard({ project, t, present: layers.present.includes('pid'), onAddPid, onManualPid, onEditDrawing })
         : layerCard(layer, layers.present.includes(layer), t)))),
-    outputs({ t, labels, layers, readiness, onFix, onGoToCheck }));
+    outputs({ t, labels, sideDescriptions: sideDescriptionsOf(project), layers, readiness, onFix, onGoToCheck }));
 }
 
 function roleBadges(layer, t) {
@@ -91,7 +92,7 @@ function drawingRow(d, t, onEditDrawing, compact) {
     }, icon('edit', { size: 14 })));
 }
 
-function outputs({ t, labels, layers, readiness, onFix, onGoToCheck }) {
+function outputs({ t, labels, sideDescriptions, layers, readiness, onFix, onGoToCheck }) {
   const meter = h('div', { class: 'card meter' },
     h('div', { class: 'small' }, t('ui.meter', { present: layers.present.length, total: LAYERS.length })),
     h('div', { class: 'meter-bar', 'aria-hidden': 'true' },
@@ -99,10 +100,10 @@ function outputs({ t, labels, layers, readiness, onFix, onGoToCheck }) {
   return h('aside', { class: 'outputs' },
     h('div', { class: 'work-title' }, h('h2', {}, t('ui.outputs'))),
     meter,
-    lototoOutput({ t, labels, readiness, onFix, onGoToCheck }));
+    lototoOutput({ t, labels, sideDescriptions, readiness, onFix, onGoToCheck }));
 }
 
-function lototoOutput({ t, labels, readiness, onFix, onGoToCheck }) {
+function lototoOutput({ t, labels, sideDescriptions, readiness, onFix, onGoToCheck }) {
   const head = (badge, cls) => h('div', { class: 'output-head' }, h('h3', {}, t('ui.out.lototo')), h('span', { class: `status-badge ${cls}` }, badge));
   if (!readiness) {
     return h('section', { class: 'card output' }, head(t('ui.out.checking'), ''));
@@ -122,7 +123,7 @@ function lototoOutput({ t, labels, readiness, onFix, onGoToCheck }) {
       // Each reason says exactly what is missing; where possible a button goes straight to the field.
       blockers.slice(0, SHOWN_BLOCKERS).map((issue) => {
         const fix = fixFor(issue);
-        return h('li', {}, icon('cross'), h('span', {}, formatIssue(issue, { labels }, t).message, ' ',
+        return h('li', {}, icon('cross'), h('span', {}, formatIssue(issue, { labels, sideDescriptions }, t).message, ' ',
           fix ? h('button', { type: 'button', class: 'link-button small inline', onclick: () => onFix(fix) }, t(`ui.fix.${fix.kind}`)) : null));
       }),
       blockers.length > SHOWN_BLOCKERS ? h('li', { class: 'muted' }, t('ui.out.moreBlockers', { n: blockers.length - SHOWN_BLOCKERS })) : null),

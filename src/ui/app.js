@@ -426,8 +426,9 @@ function dexpiPreview(plan, t) {
   const drawing = plan.project.drawings.find((d) => d.id === summary.drawing.id);
   const labels = labelsOf(plan.project);
   const autoNumbered = autoNumberedOf(plan.project);
+  const sideDescriptions = sideDescriptionsOf(plan.project);
   const note = (issue) => h('li', { class: `finding ${issue.severity}` },
-    h('strong', {}, `${t(`ui.severity.${issue.severity}`)}: `), formatIssue(issue, { labels, autoNumbered }, t).message);
+    h('strong', {}, `${t(`ui.severity.${issue.severity}`)}: `), formatIssue(issue, { labels, autoNumbered, sideDescriptions }, t).message);
   const notes = drawing.dexpi.notes;
   const attention = notes.filter((n) => n.severity !== 'info');
   const infos = notes.filter((n) => n.severity === 'info');

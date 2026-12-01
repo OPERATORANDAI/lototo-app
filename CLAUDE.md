@@ -17,9 +17,12 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
   gemarkeerd als verplaatst, ook voor 1.x).
 - 2026-12-01: bekende beperkingen opgelost (zoom/pan in het schema, meldingen in operatortaal); app-versie
   0.4.0. Regressie-nulmeting van alle LOTOTO-kenmerken ingevoerd (vaste regel, zie "Regressie-nulmeting").
-  Keuzes onder "Ter bevestiging (beperkingen)" wachten op het oordeel van de gebruiker.
+  Keuzes onder "Ter bevestiging (beperkingen)" zijn beoordeeld (zie hieronder).
+- 2026-12-01: de vier punten "ter bevestiging (beperkingen)" beoordeeld door de gebruiker (zie de keuzes
+  van stap 9); punt 2 aangepast (zijdemelding noemt de zijden van het apparaat), punt 4 met gemarkeerde
+  testgegevens; app-versie 0.5.0.
 
-**Klaar** (alles gecommit en gepusht naar `main`, 606 tests groen, browsercontrole gedaan)
+**Klaar** (alles gecommit en gepusht naar `main`, 614 tests groen, browsercontrole gedaan)
 - Stap 1–4: schema, validatie, graaf, isolatie-algoritme met alle beslissingen 1–11, LOTOTO-document,
   NL/EN, Markdown-export.
 - Stap 5 (5a–5d): drie schermen (Documenten, Controleren, LOTOTO maken), P&ID toevoegen met
@@ -47,7 +50,6 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
    LOTOTO betekent (bv. double block & bleed, afkoelen, restdruk).
 
 **Open punten**
-- De lijst "Ter bevestiging (beperkingen)" hieronder wacht op het oordeel van de gebruiker.
 - Bekende beperkingen:
   - Vendorexports in DEXPI 1.2 hebben vaak lege `<Connection>`-elementen: veel open einden, die
     de gebruiker met de hand moet aanvullen.
@@ -56,29 +58,6 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
     (`/lototo-app`) is een doorverwijzing van GitHub Pages en werkt offline niet.
 - Zie ook "Later (na de MVP)" onderaan, o.a. de optionele AI-koppeling, de projectinstelling
   "handkleppen hebben geen eigen tag", DEXPI opnieuw importeren, meerdere projecten per browser.
-
-## Ter bevestiging (beperkingen)
-Keuzes uit stap 9 die de veiligheid of de leesbaarheid van de veiligheidsinformatie raken; gebouwd met
-de voorzichtigste optie, wachten op het oordeel van de gebruiker.
-1. **Labels vallen weg onder 45 %, markeringen nooit.** Onder 45 % zoom (tags kleiner dan ca. 5 px)
-   worden alle tags verborgen. Isolatiepunten krijgen vanaf 60 % en kleiner een rode ring die meegroeit
-   (op het scherm nooit kleiner dan 18 px); grens en isolatiepunten houden hun lijndikte bij elke
-   zoomstand. **Reden:** onleesbare tags geven schijnzekerheid; een isolatiepunt moet altijd te zien
-   zijn. **Alternatief:** tags van isolatiepunten en het doelapparaat altijd tonen (meegroeiend), of
-   nooit tags verbergen (bij ver uitzoomen een onleesbare brij).
-2. **Voorbeeld in `E_SIDE_REQUIRED`** is vast "bijvoorbeeld proceszijde of koelwaterzijde" (zoals
-   gevraagd), ook bij een apparaat met andere zijden (bv. Chamber-1/Chamber-2 in de DEXPI-referentie).
-   De werkelijke zijden staan in de keuzelijst achter "Zijde kiezen". **Reden:** de melding noemt alleen
-   wat er in de parameters staat; de zijden toevoegen zou de meldingen in het LOTOTO-document wijzigen en
-   dus elk uitvoerkenmerk. **Alternatief:** de zijden van dat apparaat in de tekst noemen (de weergave
-   zoekt ze op in het project, zonder het document te wijzigen).
-3. **Zoomgrenzen**: uitzoomen tot de helft van "passend" (nooit verder dan 5 %), inzoomen tot 400 %.
-   Springen naar een onderdeel zet het in het midden op minstens 100 %. **Alternatief:** andere grenzen.
-4. **Nulmeting van DEXPI-voorbeelden**: voor de meting worden revisie (indien leeg "A"), revisiedatum en
-   as-built ingevuld (dat doet de gebruiker na een import ook), anders wordt elke LOTOTO geweigerd en ziet
-   de meting geen wijziging in de isolatie. Een geweigerde import (1.2 I11, dubbele ids) staat er met de
-   reden in; per bestand ook het kenmerk van het ingelezen project. **Alternatief:** alleen het
-   ingelezen project meten.
 
 **Werkomgeving**
 - Er wordt op twee laptops gewerkt: begin elke sessie met `git pull`.
@@ -715,6 +694,31 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      schemafouten worden in woorden genoemd (woordenlijst: `lineEnd`, `schemaKeyword`, `field`).
      `test/messages.test.js` weert technische veldnamen uit alle meldingen. "Overrule" blijft, omdat de
      formulieren dat woord gebruiken.
+   **Bevestigd door gebruiker 2026-12-01** (waren "ter bevestiging (beperkingen)"):
+   1. **Labels vallen weg onder 45 %, markeringen nooit** (zoals voorgesteld). Onder 45 % zoom (tags kleiner
+      dan ca. 5 px) worden alle tags verborgen. Isolatiepunten krijgen vanaf 60 % en kleiner een rode ring
+      die meegroeit (op het scherm nooit kleiner dan 18 px); grens en isolatiepunten houden hun lijndikte bij
+      elke zoomstand. **Reden:** onleesbare tags geven schijnzekerheid; een isolatiepunt moet altijd te zien zijn.
+   2. **`E_SIDE_REQUIRED` noemt de zijden van dat apparaat** (alternatief gekozen; gebouwd in 0.5.0): de
+      weergave zoekt ze op in de zijdenlijst die al in het document en het project staat
+      (`sideDescriptions`) en zet ze in de tekst, bv. "op welke zijde (Chamber 1 of Chamber 2)". Een zijde
+      met een term uit de woordenlijst heet daarnaar, met de omschrijving uit de invoer erachter
+      ("proceszijde (Shell side, process liquid)"); anders de omschrijving, anders de id. Een apparaat zonder
+      zijden krijgt het algemene voorbeeld "bijvoorbeeld proceszijde of koelwaterzijde". Code, parameters,
+      document en kenmerken zijn ongewijzigd (nulmeting gecontroleerd); geldt voor de kaart, de Markdown,
+      Controleren, Documenten en de DEXPI-voorvertoning. Tests in `test/messages.test.js`.
+   3. **Zoomgrenzen** (zoals voorgesteld): uitzoomen tot de helft van "passend" (nooit verder dan 5 %),
+      inzoomen tot 400 %. Springen naar een onderdeel zet het in het midden op minstens 100 %.
+   4. **Nulmeting van DEXPI-voorbeelden** (zoals voorgesteld, met voorwaarde): voor de meting worden revisie,
+      revisiedatum en as-built ingevuld, anders wordt elke LOTOTO geweigerd en ziet de meting geen wijziging in
+      de isolatie. Die gegevens staan **alleen in de test** (`test/helpers/baseline.js`), zichtbaar gemarkeerd:
+      as-built door "TEST – niet echt", revisie (indien leeg in het bestand) "TEST – niet echt (A)"; de datums
+      blijven geldige datums. `test/lototo-baseline-data.test.js` controleert dat het inlezen van elk
+      DEXPI-voorbeeld nooit revisiedatum of as-built invult en een revisie alleen zoals die in het bestand staat,
+      dat de markering niet in de app zelf voorkomt en wel zichtbaar op de LOTOTO staat. Een geweigerde import
+      (1.2 I11, dubbele ids) staat er met de reden in; per bestand ook het kenmerk van het ingelezen project.
+      De markering veranderde de kenmerken van de 45 ingelezen DEXPI-voorbeelden (alleen door de testgegevens;
+      met de oude testgegevens bleef de nulmeting gelijk); ververst in 0.5.0 op verzoek van de gebruiker.
 
 ## Regressie-nulmeting (vaste regel, besluit gebruiker 2026-12-01)
 - `test/lototo-baseline.test.js` rekent bij elke `npm test` het invoer- en uitvoerkenmerk opnieuw uit van
