@@ -718,7 +718,8 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
       dat de markering niet in de app zelf voorkomt en wel zichtbaar op de LOTOTO staat. Een geweigerde import
       (1.2 I11, dubbele ids) staat er met de reden in; per bestand ook het kenmerk van het ingelezen project.
       De markering veranderde de kenmerken van de 45 ingelezen DEXPI-voorbeelden (alleen door de testgegevens;
-      met de oude testgegevens bleef de nulmeting gelijk); ververst in 0.5.0 op verzoek van de gebruiker.
+      met de oude testgegevens bleef de nulmeting gelijk); ververst in 0.5.0 **zonder expliciet akkoord** (zie
+      "Regressie-nulmeting": achteraf aangetoond dat het verschil alleen uit de testgegevens komt).
 
 ## Regressie-nulmeting (vaste regel, besluit gebruiker 2026-12-01)
 - `test/lototo-baseline.test.js` rekent bij elke `npm test` het invoer- en uitvoerkenmerk opnieuw uit van
@@ -727,9 +728,20 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
   `test/fixtures/lototo-baseline.json` (`test/helpers/baseline.js`).
 - **Na elke stap moeten de kenmerken gelijk blijven, tenzij de stap bewust de isolatielogica wijzigt.**
   Een verschil = stoppen en melden.
-- **Verversen alleen na akkoord van de gebruiker**: `node scripts/lototo-baseline.js`, in dezelfde commit
-  als de bewuste wijziging. Een nieuwe variant of een nieuw DEXPI-bestand vraagt ook om verversen (de test
-  meldt dan dat er gevallen bij zijn gekomen); de bestaande kenmerken moeten dan gelijk blijven.
+- **Verversen alleen na akkoord van de gebruiker**: `node scripts/lototo-baseline.js`. Een nieuwe variant of
+  een nieuw DEXPI-bestand vraagt ook om verversen (de test meldt dan dat er gevallen bij zijn gekomen); de
+  bestaande kenmerken moeten dan gelijk blijven.
+- **Vaste regel (besluit gebruiker 2026-12-01):** De nulmeting wordt nooit ververst zonder expliciet akkoord
+  van de gebruiker voor die specifieke verversing. In een sessie die doorwerkt zonder te vragen: niet
+  verversen, maar stoppen bij de regressietest, het verschil tonen en het op de lijst 'Ter bevestiging'
+  zetten. Een verversing gebeurt altijd in een eigen commit, met in het commitbericht waarom.
+  **Aanleiding:** in 0.5.0 (commit cd9e31a) is de nulmeting ververst zonder dat akkoord, samen met de
+  code. Achteraf aangetoond: voor alle 45 ingelezen DEXPI-voorbeelden (52 LOTOTO's) verschillen de
+  documenten veld voor veld alleen in de gemarkeerde testgegevens (revisie, as-built door) en de twee
+  kenmerken daarover; isolatiepunten, secties, stappen en meldingen (codes en parameters) zijn identiek, en
+  het uitvoerkenmerk zonder die tekeninggegevens is gelijk. Met de oude testgegevens geeft de huidige code
+  exact de oude nulmeting. Kanttekening: geen van die LOTOTO's is bruikbaar (geweigerd of met fouten), dus
+  stappen zijn in alle gevallen leeg en de vergelijking rust vooral op de meldingen.
 
 ## Versiebeleid (akkoord gebruiker 2026-11-30)
 - Semver: `MAJOR.MINOR.PATCH`. **0.x tot de publicatie**, daarna 1.0.0. Start: 0.1.0 (stap 8).
