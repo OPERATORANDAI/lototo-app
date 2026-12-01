@@ -78,6 +78,9 @@ alles fictief en gemarkeerd "TEST – fictief aangevuld". Gebouwd met de voorzic
 2. **Tank T4750 met twee chambers**: alle vier leidingen en TICSA4750.03 op Chamber-1; Chamber-2 krijgt een
    eigen aftap en vent (eigen sectie). DEXPI zegt niet wat de chambers zijn (beide DN 20000, ontwerpdruk 0,1
    en 0,05 bar). **Alternatief:** de zijden weghalen (tank als één ruimte), of een andere verdeling.
+   **Na vergelijking met de originele tekening** (`review/AANVULLINGEN.md`): geen mantel of spiraal getekend,
+   geen leiding op Chamber 2; het enige in de tank is vermoedelijk een thermowell (N7, TICSA4750.03). Het
+   alternatief (zijden weghalen) past beter; niet gewijzigd.
 3. **Dertien handafsluiters toegevoegd** (C01 heeft geen afsluiters bij de off-page-aansluitingen en rond de
    regelkleppen): zuig- en persafsluiter P4711, blokafsluiters vóór en na HV4750.01 en PV4712.02, vóór en
    na SV 104.01, afvoer naar X-002, koelwateraanvoer en -retour bij H1007 en H1008. Zonder deze is elke
@@ -809,6 +812,13 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
      onveranderd. Niet in de nulmeting en de reviewbestanden niet vergeleken (zie "Ter bevestiging").
    - Browsercontrole: het aangevulde project geopend in de app, LOTOTO P4712 gereed, kaart met hetzelfde
      uitvoerkenmerk als het reviewbestand.
+   - Voor de beoordeling in de app: `test/fixtures/completed/c01-completed.json` (projectbestand, te openen
+     met "Openen uit bestand…") met de originele tekening als tekeningbestand: de SVG uit de bron
+     (`C01V04-VER.EX01.svg`, CC BY 4.0) omgezet naar PNG (`C01V04-VER.EX01.png`), gekoppeld zoals "P&ID
+     toevoegen" doet. Daardoor veranderden invoer- en uitvoerkenmerk van de review-LOTOTO's (de SHA-256 van
+     het tekeningbestand staat op elke LOTOTO); verder is de inhoud gelijk. `review/AANVULLINGEN.md`: elke
+     aanvulling met plaats op de tekening (vakken 1–12 / A–H) en reden, en de rol van Chamber 2, TICSA4750.03
+     en TV4750.03. Geen van beide in de nulmeting.
 
 ## Regressie-nulmeting (vaste regel, besluit gebruiker 2026-12-01)
 - `test/lototo-baseline.test.js` rekent bij elke `npm test` het invoer- en uitvoerkenmerk opnieuw uit van

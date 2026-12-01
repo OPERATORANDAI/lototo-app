@@ -12,7 +12,8 @@
 // "kleptype uit DEXPI – bevestig ter plaatse" stays on every LOTOTO.
 import { prepareDexpiImport } from '../../../src/core/dexpi-import.js';
 import { convertBranch } from '../../../src/core/branch.js';
-import { EditError, emptyProject, findItem, newItemId, saveItem } from '../../../src/core/edit.js';
+import { describeUpload } from '../../../src/core/drawing-file.js';
+import { EditError, drawingDraftFor, emptyProject, findItem, newItemId, saveItem } from '../../../src/core/edit.js';
 
 export const MARK = 'TEST – fictief aangevuld';
 export const PROJECT_NAME = 'DEXPI C01 – praktijktest A (TEST – fictief aangevuld)';
@@ -212,8 +213,18 @@ export function applyChanges(project, changes = CHANGES) {
   return changes.reduce((p, change) => change.do(p), project);
 }
 
-// The imported C01 project, completed.
-export async function completedC01(bytes) {
+// The imported C01 project, completed. With drawingImage (the PNG of the original C01 drawing, see
+// README.md), that image is attached to drawing 123/A93 as "P&ID toevoegen" does for a file with the
+// drawing chosen by the user (src/core/drawing-file.js, src/core/edit.js), so "Tekening" at
+// Controleren shows it. The image is the original drawing: nothing added here is on it.
+export async function completedC01(bytes, { drawingImage = null } = {}) {
   const { project } = await prepareDexpiImport(emptyProject(PROJECT_NAME), 'C01V04-VER.EX01.xml', bytes);
-  return applyChanges(project);
+  const completed = applyChanges(project);
+  if (!drawingImage) return completed;
+  const upload = await describeUpload(DRAWING_IMAGE_NAME, drawingImage);
+  if (upload.kind !== 'drawing') throw new Error(`${DRAWING_IMAGE_NAME}: not a drawing file (${upload.kind})`);
+  // The file name does not give the drawing number, so the user chooses drawing 123/A93 in the dialog.
+  return saveItem(completed, 'drawings', drawingDraftFor(completed, upload, '123-A93'), '123-A93');
 }
+
+export const DRAWING_IMAGE_NAME = 'C01V04-VER.EX01.png';

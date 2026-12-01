@@ -9,13 +9,13 @@ _Lock Out, Tag Out, Try Out_
 - Apparaat: H1008 — warmtewisselaar
 - Status: **CONCEPT**
 - Gegenereerd op: 01-12-2026 13:00
-- Invoerkenmerk: `sha256:24cd6004362221adf94a87d1249062b4abfe6df208ff0a9d906b4f73baba854a`
-- Uitvoerkenmerk: `sha256:898a1c9f952a3081f5494da268052f4ff0734fd5e8d4ac9e495db0d65279634c`
+- Invoerkenmerk: `sha256:a930f8b0a2cd5290332ad47702047deef0df2cf928a8254feda2f313a88f1055`
+- Uitvoerkenmerk: `sha256:50ce3655dae9c798bb26a4bfd7def8adf27063c4ac5d4e8170ab31ade93a373e`
 - Gemaakt met LOTOTO-generator v0.5.0
 
 ## Tekeningen (P&ID)
 
-- 123/A93 rev. R2.2 van 01-12-2026 — as-built geverifieerd door TEST – fictief aangevuld op 01-12-2026; DEXPI-bestand C01V04-VER.EX01.xml, SHA-256 7f062ec122e76c07627c2d56d7879ddfee1e96f36496dc3c7a8ee39c47826c0d
+- 123/A93 rev. R2.2 van 01-12-2026 — as-built geverifieerd door TEST – fictief aangevuld op 01-12-2026; bestand C01V04-VER.EX01.png, SHA-256 7d757752996f0fb75a76110ce1e50eee085c4d37a8fac60c2a7951bc8cef2ded; DEXPI-bestand C01V04-VER.EX01.xml, SHA-256 7f062ec122e76c07627c2d56d7879ddfee1e96f36496dc3c7a8ee39c47826c0d
 
 ## Lagen
 

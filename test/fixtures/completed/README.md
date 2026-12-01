@@ -13,6 +13,12 @@ describe a real plant.** The LOTOTOs in `review/` are for reviewing the app, nev
   license text in `test/fixtures/dexpi/LICENSE`. Use does not imply endorsement by the DEXPI Initiative.
 - **This is a modified version.** The XML file itself is unchanged; the project read from it is
   changed by `c01-completion.js` (each change with its reason in the script).
+- Drawing image `C01V04-VER.EX01.png`: the original drawing `dexpi 1.3/example pids/C01 DEXPI
+  Reference P&ID/C01V04-VER.EX01.svg` from the same repository and commit (same license), **converted**
+  from SVG to PNG (4200 × 2970 px, white background, rendered with headless Microsoft Edge) because the
+  app accepts PDF, PNG and JPEG as drawing file. Otherwise unchanged; the fictitious additions are not
+  on it. SHA-256 of the source SVG:
+  `49696872639b2f99a9da72cd83adb0ae29e427c24c75ad374d33e3382e1db047`.
 
 ## Summary of the changes
 
@@ -30,13 +36,20 @@ describe a real plant.** The LOTOTOs in `review/` are for reviewing the app, nev
    fifteen drains and vents added, one per section (drain at the low point, vent at the high point).
 7. Energy sources: motors M4711 and M4712 via MCC breakers; actuator air for HV4750.01, PV4712.02 and
    TV4750.03.
-8. Not changed: valve types derived from DEXPI (stay "bevestig ter plaatse"), instrument locations,
+8. The drawing image is attached to drawing 123/A93 (as "P&ID toevoegen" with the existing drawing
+   chosen), so "Tekening" at Controleren shows it.
+9. Not changed: valve types derived from DEXPI (stay "bevestig ter plaatse"), instrument locations,
    untagged tees, check valve V-002 and the blind flanges.
 
 ## Files
 
 - `c01-completion.js` — the changes, applied to the imported project through `src/core/edit.js` and
   `src/core/branch.js`.
-- `review.js` — writes `review/LOTOTO-<equipment>.md` (Dutch, fixed time): `node test/fixtures/completed/review.js`.
-- `review/` — one draft LOTOTO per equipment item, for review by an operator.
+- `review.js` — writes `review/LOTOTO-<equipment>.md` (Dutch, fixed time) and `c01-completed.json`:
+  `node test/fixtures/completed/review.js`.
+- `c01-completed.json` — the completed project as a project file (with drawing image and DEXPI file);
+  open it in the app with Project › "Openen uit bestand…".
+- `C01V04-VER.EX01.png` — the original drawing (see above).
+- `review/` — one draft LOTOTO per equipment item, for review by an operator, and
+  `AANVULLINGEN.md` (Dutch): every addition with its place on the drawing and reason.
 - Tested in `test/completed-c01.test.js`. Not part of the regression baseline.

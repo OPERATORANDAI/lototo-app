@@ -3,13 +3,16 @@
 // equipment item. Not in the regression baseline (waiting for the user's decision).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { prepareDexpiImport } from '../src/core/dexpi-import.js';
+import { verifyDrawingFiles } from '../src/core/drawing-file.js';
 import { emptyProject, isAutoNumbered } from '../src/core/edit.js';
 import { inputHash } from '../src/core/hash.js';
+import { parseProjectFile } from '../src/core/project-file.js';
 import { ERROR } from '../src/core/issues.js';
 import { validateProject } from '../src/core/validate.js';
 import { CHANGES, MARK, PROJECT_NAME, applyChanges, completedC01 } from './fixtures/completed/c01-completion.js';
-import { reviewLototos } from './fixtures/completed/review.js';
+import { PROJECT_FILE, loadCompletedC01, reviewLototos } from './fixtures/completed/review.js';
 import { C01, readFixture } from './helpers/dexpi.js';
 import { schema } from './helpers/project.js';
 
@@ -74,6 +77,21 @@ test('the completion is reproducible and does not change the imported project', 
   const completed = applyChanges(base);
   assert.deepEqual(base, copy, 'every edit returns a new project');
   assert.equal(await inputHash(await completedC01(readFixture(C01))), await inputHash(completed));
-  assert.equal(await inputHash(completed), await inputHash(project));
+  assert.equal(await inputHash(await loadCompletedC01()), await inputHash(project));
+});
+
+test('the drawing image of C01 is attached to drawing 123/A93 and matches its record', async () => {
+  const [drawing] = project.drawings;
+  assert.equal(drawing.file.name, 'C01V04-VER.EX01.png');
+  assert.equal(drawing.file.mediaType, 'image/png');
+  assert.ok(drawing.file.data, 'the image is in the project, so "Tekening" can show it');
+  assert.deepEqual((await verifyDrawingFiles(project)).filter((i) => i.severity === ERROR), []);
+});
+
+test('c01-completed.json opens in the app as a project file, with drawing files that match', async () => {
+  const opened = parseProjectFile(readFileSync(PROJECT_FILE, 'utf8'), schema);
+  assert.deepEqual(validateProject(opened, schema).filter((i) => i.severity === ERROR), []);
+  assert.deepEqual((await verifyDrawingFiles(opened)).filter((i) => i.severity === ERROR), []);
+  assert.ok(opened.drawings[0].file.data && opened.drawings[0].dexpi.file.data);
 });
 

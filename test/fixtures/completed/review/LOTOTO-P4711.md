@@ -9,13 +9,13 @@ _Lock Out, Tag Out, Try Out_
 - Apparaat: P4711 — pomp
 - Status: **CONCEPT**
 - Gegenereerd op: 01-12-2026 13:00
-- Invoerkenmerk: `sha256:24cd6004362221adf94a87d1249062b4abfe6df208ff0a9d906b4f73baba854a`
-- Uitvoerkenmerk: `sha256:ed2295a7321a82e94fe00f21cc5265be7cc426c34530fe5f67d947efe8c2c637`
+- Invoerkenmerk: `sha256:a930f8b0a2cd5290332ad47702047deef0df2cf928a8254feda2f313a88f1055`
+- Uitvoerkenmerk: `sha256:29f5ac9e84074c24c44f6c9330e1247886201f9b3046becbfa27404b8e13af8a`
 - Gemaakt met LOTOTO-generator v0.5.0
 
 ## Tekeningen (P&ID)
 
-- 123/A93 rev. R2.2 van 01-12-2026 — as-built geverifieerd door TEST – fictief aangevuld op 01-12-2026; DEXPI-bestand C01V04-VER.EX01.xml, SHA-256 7f062ec122e76c07627c2d56d7879ddfee1e96f36496dc3c7a8ee39c47826c0d
+- 123/A93 rev. R2.2 van 01-12-2026 — as-built geverifieerd door TEST – fictief aangevuld op 01-12-2026; bestand C01V04-VER.EX01.png, SHA-256 7d757752996f0fb75a76110ce1e50eee085c4d37a8fac60c2a7951bc8cef2ded; DEXPI-bestand C01V04-VER.EX01.xml, SHA-256 7f062ec122e76c07627c2d56d7879ddfee1e96f36496dc3c7a8ee39c47826c0d
 
 ## Lagen
 
