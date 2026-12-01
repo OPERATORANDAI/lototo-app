@@ -32,6 +32,16 @@ gebruik ervan. De software wordt geleverd zonder enige garantie (zie [LICENSE](L
   project is saved in that browser (IndexedDB) and can be exported and opened as a JSON project
   file. Browser storage is per browser and per computer; export the project to keep or share it.
 
+## The schema
+
+The Check and Make LOTOTO steps show the entered P&ID as an automatically laid-out schema (a view
+for checking the connections, not a drawing tool). It opens fitted to its panel and can be zoomed
+(scroll wheel around the pointer, pinch, the + and − buttons or keys) and panned (drag, arrow
+keys); "Fit" (key 0) and "100%" (key 1) reset the view. Clicking a finding's button ("Choose
+side", "Add tag", "Show in schema", …) brings the item to the middle of the schema and rings it.
+The isolation envelope and the isolation points stay marked at every zoom level. The zoom is
+display only: it is never stored in the project.
+
 ## Offline use
 
 After the app has been opened once, it works fully without a network, also after restarting the
@@ -76,6 +86,12 @@ Run the tests:
 ```sh
 npm test
 ```
+
+The tests include a regression baseline: the input and output fingerprint of every LOTOTO that can
+be made from the example unit, all failure variants and all official DEXPI examples
+(`test/fixtures/lototo-baseline.json`). A change that alters any of them fails the tests. Regenerate
+the baseline (`node scripts/lototo-baseline.js`) only for a deliberate, agreed change to the
+isolation outcome.
 
 Print a draft LOTOTO for a piece of equipment as Markdown (`nl` or `en`):
 

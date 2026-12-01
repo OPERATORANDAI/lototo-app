@@ -8,7 +8,9 @@ import { fixFor } from './fixes.js';
 
 const SEVERITY_ICON = { error: 'cross', warning: 'warning', info: 'info' };
 
-export function renderFindings({ findings, t, labels, sideDescriptions, autoNumbered, imports = [], onFix, onSelect }) {
+// A finding about one item in the schema without a direct fix gets "Toon in schema" (onShow), so
+// it can be found in a large schema; a fix button also brings the schema to the item.
+export function renderFindings({ findings, t, labels, sideDescriptions, autoNumbered, imports = [], onFix, onSelect, onShow = null, drawn = new Set() }) {
   const line = (issue, context) => {
     const fix = fixFor(issue);
     return h('li', { class: `finding ${issue.severity}` },
@@ -16,7 +18,10 @@ export function renderFindings({ findings, t, labels, sideDescriptions, autoNumb
       h('span', { class: 'finding-text' },
         h('strong', {}, `${t(`ui.severity.${issue.severity}`)}: `),
         formatIssue(issue, { labels, sideDescriptions, autoNumbered, ...context }, t).message),
-      fix ? h('button', { type: 'button', class: 'link-button small', onclick: () => onFix(fix) }, t(`ui.fix.${fix.kind}`)) : null);
+      fix ? h('button', { type: 'button', class: 'link-button small', onclick: () => onFix(fix) }, t(`ui.fix.${fix.kind}`))
+        : onShow && drawn.has(issue.refs?.[0])
+          ? h('button', { type: 'button', class: 'link-button small', onclick: () => onShow(issue.refs[0]) }, t('ui.fix.show'))
+          : null);
   };
 
   const project = findings.issues.length === 0

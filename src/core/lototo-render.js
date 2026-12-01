@@ -366,7 +366,11 @@ class Renderer {
       const { path = '', property } = issue.params ?? {};
       params.path = `${path}${property === undefined ? '' : `/${property}`}` || '/';
     }
-    return this.t(`issue.${issue.code}`, params);
+    // Some messages read differently by what they are about (a line, an attachment, an override);
+    // only the text differs, the code and parameters stay the same.
+    const variant = MESSAGE_VARIANTS[issue.code]?.(issue.params ?? {});
+    const key = variant && this.t.has(`issue.${issue.code}.${variant}`) ? `issue.${issue.code}.${variant}` : `issue.${issue.code}`;
+    return this.t(key, params);
   }
 
   param(key, value, code) {
@@ -378,6 +382,8 @@ class Renderer {
     if (key === 'overrides') return value.map((o) => `${o.method} (${o.by}, ${this.date(o.on)})`).join('; ');
     if (Array.isArray(value)) return value.map((v) => this.param(key, v, code)).join(', ');
     if (typeof value !== 'string') return String(value);
+    // A kind of item ("valves") by the name the app shows for it ("Afsluiters en kleppen").
+    if ((key === 'collections' || key === 'collection') && t.has(`ui.collection.${value}`)) return t(`ui.collection.${value}`);
     for (const term of CODE_TERM_PARAMS[code]?.[key] ?? TERM_PARAMS[key] ?? []) {
       if (t.has(`term.${term}.${value}`)) return t(`term.${term}.${value}`);
     }
@@ -493,10 +499,16 @@ const TERM_PARAMS = {
   override: ['overrideKind'],
   field: ['field'],
 };
+// Side messages: a line end (fromSide, toSide), an attachment (side) or a drain/vent override.
+const sideVariant = ({ field }) => (field === 'fromSide' || field === 'toSide' ? null : field === 'side' ? 'attachment' : 'override');
+const MESSAGE_VARIANTS = { E_SIDE_REQUIRED: sideVariant, E_SIDE_UNKNOWN: sideVariant, E_SIDE_NOT_APPLICABLE: sideVariant };
 // Messages that start with the parameter take its sentence-initial form.
 const CODE_TERM_PARAMS = {
   E_PID_METADATA_INCOMPLETE: { field: ['fieldSubject'] },
+  E_SCHEMA: { keyword: ['schemaKeyword'] },
   E_DEXPI_OPEN_END: { end: ['dexpiEnd'] },
+  E_LINE_ENDPOINT_UNKNOWN: { endpoint: ['lineEnd'] },
+  E_LINE_ENDPOINT_NOT_A_NODE: { endpoint: ['lineEnd'] },
   I_DEXPI_NOT_IMPORTED: { kind: ['dexpiNotImported'] },
   I_DEXPI_NOT_IMPORTED_NAMED: { kind: ['dexpiNotImported'] },
 };

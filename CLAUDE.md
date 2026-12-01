@@ -4,7 +4,7 @@ Open-source webapp die uit de procesdocumentatie van een installatie automatisch
 **concept-LOTO's** genereert. Bruikbaar voor elk procesbedrijf:
 elk bedrijf voert zijn eigen installatie in. Niet commercieel. Licentie: MIT.
 
-## Status (stand 2026-11-30)
+## Status (stand 2026-12-01)
 Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde".
 
 - 2026-11-30: SOP uit het project gehaald (besluit gebruiker); repo hernoemd naar lototo-app; DB_NAME bewust ongewijzigd.
@@ -15,8 +15,11 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
   zijn beoordeeld door de gebruiker en staan bij de keuzes van 7c; punt 2 en 7 aangepast en
   gebouwd in 0.3.0 (onbekende verbinding = open einde; instrument op een segment met klep/blind
   gemarkeerd als verplaatst, ook voor 1.x).
+- 2026-12-01: bekende beperkingen opgelost (zoom/pan in het schema, meldingen in operatortaal); app-versie
+  0.4.0. Regressie-nulmeting van alle LOTOTO-kenmerken ingevoerd (vaste regel, zie "Regressie-nulmeting").
+  Keuzes onder "Ter bevestiging (beperkingen)" wachten op het oordeel van de gebruiker.
 
-**Klaar** (alles gecommit en gepusht naar `main`, 453 tests groen, browsercontrole gedaan)
+**Klaar** (alles gecommit en gepusht naar `main`, 606 tests groen, browsercontrole gedaan)
 - Stap 1–4: schema, validatie, graaf, isolatie-algoritme met alle beslissingen 1–11, LOTOTO-document,
   NL/EN, Markdown-export.
 - Stap 5 (5a–5d): drie schermen (Documenten, Controleren, LOTOTO maken), P&ID toevoegen met
@@ -32,20 +35,20 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
   2.0-referentie geeft hetzelfde project als 1.3 C01.
 - Stap 8: offline werken (service worker), melding "Nieuwe versie beschikbaar – herladen",
   versienummer en uitvoerkenmerk op elke LOTOTO (zie stap 8 onder "Bouwvolgorde" en "Versiebeleid").
+- Stap 9: bekende beperkingen opgelost: zoom en pan in het schema (Controleren en LOTOTO maken), het
+  schema springt naar het onderdeel bij een bevinding of herstelknop, meldingen in operatortaal.
 - Faalvarianten M1…M48 en F1…F8 (`test/helpers/variants.js`).
+- Regressie-nulmeting: invoer- en uitvoerkenmerk van 333 LOTOTO's (`test/lototo-baseline.test.js`).
 
-**Volgende stappen** (volgorde besloten door de gebruiker, 2026-10-26)
-1. **Bekende beperkingen oplossen** — de volgende stap: zoom/pan in grote schema's, en een
-   vriendelijkere melding `E_SIDE_REQUIRED` (noemt nu het veld technisch, bv. "toSide").
+**Volgende stappen** (volgorde besloten door de gebruiker, 2026-10-26; bijgewerkt 2026-12-01)
+1. **Praktijktest met een echte P&ID** — de volgende stap.
 2. **Daarna HMB-laag** (massa- en energiebalans: druk, temperatuur, medium per leiding). Plan
    voorleggen: invoerformaat, koppeling aan leidingen, massabalanscontrole, en wat dit voor de
    LOTOTO betekent (bv. double block & bleed, afkoelen, restdruk).
 
 **Open punten**
-- Geen keuzes die op het oordeel van de gebruiker wachten.
+- De lijst "Ter bevestiging (beperkingen)" hieronder wacht op het oordeel van de gebruiker.
 - Bekende beperkingen:
-  - Bij grote ingelezen tekeningen wordt het automatisch ingedeelde schema klein (geen zoom/pan).
-  - De melding `E_SIDE_REQUIRED` noemt het veld technisch ("toSide"); kan vriendelijker.
   - Vendorexports in DEXPI 1.2 hebben vaak lege `<Connection>`-elementen: veel open einden, die
     de gebruiker met de hand moet aanvullen.
   - In C01 heeft de tank twee chambers zonder koppeling aan de nozzles: zijde moet met de hand.
@@ -54,10 +57,33 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
 - Zie ook "Later (na de MVP)" onderaan, o.a. de optionele AI-koppeling, de projectinstelling
   "handkleppen hebben geen eigen tag", DEXPI opnieuw importeren, meerdere projecten per browser.
 
+## Ter bevestiging (beperkingen)
+Keuzes uit stap 9 die de veiligheid of de leesbaarheid van de veiligheidsinformatie raken; gebouwd met
+de voorzichtigste optie, wachten op het oordeel van de gebruiker.
+1. **Labels vallen weg onder 45 %, markeringen nooit.** Onder 45 % zoom (tags kleiner dan ca. 5 px)
+   worden alle tags verborgen. Isolatiepunten krijgen vanaf 60 % en kleiner een rode ring die meegroeit
+   (op het scherm nooit kleiner dan 18 px); grens en isolatiepunten houden hun lijndikte bij elke
+   zoomstand. **Reden:** onleesbare tags geven schijnzekerheid; een isolatiepunt moet altijd te zien
+   zijn. **Alternatief:** tags van isolatiepunten en het doelapparaat altijd tonen (meegroeiend), of
+   nooit tags verbergen (bij ver uitzoomen een onleesbare brij).
+2. **Voorbeeld in `E_SIDE_REQUIRED`** is vast "bijvoorbeeld proceszijde of koelwaterzijde" (zoals
+   gevraagd), ook bij een apparaat met andere zijden (bv. Chamber-1/Chamber-2 in de DEXPI-referentie).
+   De werkelijke zijden staan in de keuzelijst achter "Zijde kiezen". **Reden:** de melding noemt alleen
+   wat er in de parameters staat; de zijden toevoegen zou de meldingen in het LOTOTO-document wijzigen en
+   dus elk uitvoerkenmerk. **Alternatief:** de zijden van dat apparaat in de tekst noemen (de weergave
+   zoekt ze op in het project, zonder het document te wijzigen).
+3. **Zoomgrenzen**: uitzoomen tot de helft van "passend" (nooit verder dan 5 %), inzoomen tot 400 %.
+   Springen naar een onderdeel zet het in het midden op minstens 100 %. **Alternatief:** andere grenzen.
+4. **Nulmeting van DEXPI-voorbeelden**: voor de meting worden revisie (indien leeg "A"), revisiedatum en
+   as-built ingevuld (dat doet de gebruiker na een import ook), anders wordt elke LOTOTO geweigerd en ziet
+   de meting geen wijziging in de isolatie. Een geweigerde import (1.2 I11, dubbele ids) staat er met de
+   reden in; per bestand ook het kenmerk van het ingelezen project. **Alternatief:** alleen het
+   ingelezen project meten.
+
 **Werkomgeving**
 - Er wordt op twee laptops gewerkt: begin elke sessie met `git pull`.
 - Windows; Python is niet beschikbaar. Tests: `npm test`. App: `npm start` → http://localhost:8000/.
-- Browsercontroles draaiden via een eigen script over het DevTools-protocol (headless Chrome) in de
+- Browsercontroles draaiden via een eigen script over het DevTools-protocol (headless Edge) in de
   sessie-scratchpad; die scripts staan niet in de repository en moeten zo nodig opnieuw gemaakt worden.
 - Repository: `OPERATORANDAI/lototo-app` (privé).
 
@@ -666,6 +692,41 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
    - Goedkeuring werd tot nu toe alleen op papier vastgelegd (goedkeuringsblok op de kaart); er is
      nog geen knop in de app die een goedkeuring opslaat.
 
+9. Bekende beperkingen oplossen (klaar; besluit gebruiker 2026-12-01). Keuzes:
+   - **Vooraf de nulmeting** (zie "Regressie-nulmeting"); na afloop alle kenmerken gelijk.
+   - **Zoom en pan** (`src/ui/viewport.js`, rekenwerk zonder DOM, getest; `src/ui/diagram.js`):
+     scrollwiel zoomt rond de muisaanwijzer, slepen verschuift (een sleep telt niet als klik), knijpen met
+     twee vingers, knoppen +, −, "Passend" en "100%" met het percentage, toetsen + − 0 1 en de pijltjes als
+     het schema de focus heeft. Standaard passend bij openen van een stap (nooit groter dan 100 %); past
+     opnieuw als het paneel van grootte verandert, zolang de gebruiker niet zelf heeft gezoomd; daarna
+     blijft het midden op zijn plaats. Een andere indeling (import, andere verbindingen) opent weer passend.
+   - De zoomstand is alleen weergave: in het geheugen per stap, nooit in het project, IndexedDB of de
+     invoerhash (test controleert dat). De automatische indeling is ongewijzigd.
+   - **Naar het onderdeel springen**: een herstelknop (Tag invullen, Zijde kiezen, Plaats controleren, …),
+     de apparaatnaam bij de bevindingen, een onderdeel in het register en de nieuwe knop "Toon in schema"
+     (bij een bevinding zonder herstelknop over een onderdeel in het schema) zetten het onderdeel
+     omcirkeld in het midden op minstens 100 %. Een aftap, vent of instrument staat niet in het schema:
+     dan gaat het schema naar waar het op zit. Klikken in het schema zelf verschuift niets.
+   - **Meldingen in operatortaal** (alleen tekst; code, ernst en parameters gelijk, dus kenmerken gelijk):
+     geen veldnamen of codewoorden meer (fromSide, toSide, "base64", schema-sleutelwoorden, "id",
+     "knooppunt"). De zijdemeldingen (`E_SIDE_REQUIRED`, `_UNKNOWN`, `_NOT_APPLICABLE`) hebben een tekst per
+     soort: leiding, aftap/vent/instrument, of overrule aftap/vent (`MESSAGE_VARIANTS` in
+     `src/core/lototo-render.js`). Leidingeinden, soorten onderdelen, datumvelden van overrules en
+     schemafouten worden in woorden genoemd (woordenlijst: `lineEnd`, `schemaKeyword`, `field`).
+     `test/messages.test.js` weert technische veldnamen uit alle meldingen. "Overrule" blijft, omdat de
+     formulieren dat woord gebruiken.
+
+## Regressie-nulmeting (vaste regel, besluit gebruiker 2026-12-01)
+- `test/lototo-baseline.test.js` rekent bij elke `npm test` het invoer- en uitvoerkenmerk opnieuw uit van
+  elke LOTOTO uit de voorbeeldunit, alle faalvarianten (M…, F…) en alle officiële DEXPI-voorbeelden, voor
+  elk apparaat, plus het kenmerk van elk ingelezen DEXPI-project, en vergelijkt met
+  `test/fixtures/lototo-baseline.json` (`test/helpers/baseline.js`).
+- **Na elke stap moeten de kenmerken gelijk blijven, tenzij de stap bewust de isolatielogica wijzigt.**
+  Een verschil = stoppen en melden.
+- **Verversen alleen na akkoord van de gebruiker**: `node scripts/lototo-baseline.js`, in dezelfde commit
+  als de bewuste wijziging. Een nieuwe variant of een nieuw DEXPI-bestand vraagt ook om verversen (de test
+  meldt dan dat er gevallen bij zijn gekomen); de bestaande kenmerken moeten dan gelijk blijven.
+
 ## Versiebeleid (akkoord gebruiker 2026-11-30)
 - Semver: `MAJOR.MINOR.PATCH`. **0.x tot de publicatie**, daarna 1.0.0. Start: 0.1.0 (stap 8).
 - **MINOR** (minstens) bij **elke wijziging aan de isolatielogica**, de validatie, de meldingen, de
@@ -677,10 +738,10 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
 - Het nummer bepaalt nooit of een goedkeuring geldig is; dat doet het uitvoerkenmerk.
 - Ophogen: `node scripts/version.js <versie>`, in dezelfde commit als de wijziging.
 
-Na elke (deel)stap: tests draaien, browsercontrole, commit en push, stoppen voor controle door
-de gebruiker.
+Na elke (deel)stap: tests draaien (inclusief de regressie-nulmeting: kenmerken gelijk), browsercontrole,
+commit en push, stoppen voor controle door de gebruiker.
 
-Faalvarianten van de voorbeeldunit (M1…M46, en F1…F8 voor het tekeningbestand) met verwachte
+Faalvarianten van de voorbeeldunit (M1…M48, en F1…F8 voor het tekeningbestand) met verwachte
 uitkomst staan centraal in `test/helpers/variants.js`; nieuwe veiligheidsregels krijgen daar
 altijd een variant.
 

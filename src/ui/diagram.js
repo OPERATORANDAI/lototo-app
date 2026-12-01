@@ -1,17 +1,34 @@
 // Schema of the P&ID topology as SVG, with automatic layout and recognisable symbols (pump,
 // vessel, heat exchanger, valve, check valve, connection to outside). It is a view for checking
 // the entered connections, not a drawing tool: the real P&ID remains the reference.
-// It scales to its panel. A selected item is ringed; a generated LOTOTO is highlighted.
+// It opens fitted to its panel and can be zoomed and panned (src/ui/viewport.js): wheel around the
+// pointer, dragging, pinching, the buttons and the keys + - 0 1 and the arrows. The view is display
+// only and is never stored in the project. A selected item is ringed; a generated LOTOTO is
+// highlighted, and its isolation points stay marked at every zoom level.
 // pickable: ids that can be chosen (step 3: equipment), shown with a dashed outline.
+// viewKey: the view is kept per key (step) while the app re-renders; focus: id of an item to zoom
+// and pan to once (after clicking a finding or a fix button).
 import { findItem, isAutoNumbered } from '../core/edit.js';
 import { h, svg } from './dom.js';
 import { layoutProject } from './layout.js';
+import {
+  LABEL_MIN_SCALE, ZOOM_STEP, centreOn, fitView, focusView, itemBox, markerScale, panBy, scaleLimits, zoomAt,
+} from './viewport.js';
+
+// Per view key: { view, fitted, size }. fitted: the user has not zoomed or panned since the
+// schema was opened, so it is fitted again when the panel changes size.
+const views = new Map();
+
+// Every schema opens fitted again (another step, another project).
+export function resetSchemaViews() {
+  views.clear();
+}
 
 const ACTUATED = new Set(['control', 'on-off']);
 const ROTATING = new Set(['pump', 'compressor', 'fan']);
 const UPRIGHT = new Set(['vessel', 'tank', 'column', 'reactor', 'filter']);
 
-export function renderDiagram({ project, t, labels, highlight, selected, onSelect, pickable = null }) {
+export function renderDiagram({ project, t, labels, highlight, selected, onSelect, pickable = null, viewKey = 'default', focus = null }) {
   const layout = layoutProject(project);
   if (layout.nodes.length === 0) return h('p', { class: 'muted empty-schema' }, t('ui.diagram.empty'));
 
@@ -53,13 +70,161 @@ export function renderDiagram({ project, t, labels, highlight, selected, onSelec
       // A dashed outline that follows the symbol, so it never runs through the tag.
       pickable?.has(n.id) ? svg('g', { class: 'pick', transform: 'scale(1.15)' }, symbol(n.kind, item).shape) : null,
       shape,
+      // Shown when zoomed out, growing so that an isolation point never disappears.
+      highlight?.points.has(n.id) ? svg('g', { class: 'point-mark' }, svg('circle', { class: 'mark', r: 15 })) : null,
       svg('text', { class: n.kind === 'equipment' ? 'tag strong' : 'tag', y: labelY, 'text-anchor': 'middle' }, labels[n.id] ?? n.id));
   });
 
-  return svg('svg', {
-    class: pickable ? 'schema picking' : 'schema', viewBox: `0 0 ${layout.width} ${layout.height}`, preserveAspectRatio: 'xMidYMid meet',
-    role: 'group', 'aria-label': t('ui.diagram.label'),
-  }, svg('g', {}, lines), svg('g', {}, nodes));
+  const content = svg('g', { class: 'viewport' }, svg('g', {}, lines), svg('g', {}, nodes));
+  const schema = svg('svg', { class: pickable ? 'schema picking' : 'schema', role: 'group', 'aria-label': t('ui.diagram.label') }, content);
+  return zoomable({ schema, content, layout, t, viewKey, focus });
+}
+
+// ---------- zoom and pan ----------
+
+function zoomable({ schema, content, layout, t, viewKey, focus }) {
+  const size = { width: layout.width, height: layout.height };
+  const entry = views.get(viewKey) ?? { view: null, fitted: true, size: null, layout: null };
+  views.set(viewKey, entry);
+  // Another layout size (an import, other connections): open fitted again.
+  if (entry.layout?.width !== size.width || entry.layout?.height !== size.height) Object.assign(entry, { view: null, fitted: true, layout: size });
+  const percent = h('span', { class: 'zoom-percent', 'aria-live': 'polite' });
+  const marks = [...content.querySelectorAll('.point-mark')];
+
+  const limits = () => scaleLimits(size, entry.size);
+  const show = (view, { fitted = false } = {}) => {
+    entry.view = view;
+    entry.fitted = fitted;
+    content.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.scale})`);
+    const k = markerScale(view.scale);
+    schema.classList.toggle('far', view.scale < LABEL_MIN_SCALE);
+    schema.classList.toggle('zoomed-out', k > 1);
+    for (const m of marks) m.setAttribute('transform', `scale(${k})`);
+    percent.textContent = `${Math.round(view.scale * 100)}%`;
+    wrapper.classList.add('ready');
+  };
+  const ready = () => entry.size && entry.view;
+  const fit = () => show(fitView(size, entry.size), { fitted: true });
+  const middle = () => ({ x: entry.size.width / 2, y: entry.size.height / 2 });
+  const zoom = (factor, point = middle()) => show(zoomAt(entry.view, factor, point, limits()));
+  const actual = () => {
+    const { view } = entry;
+    const centre = { x: (entry.size.width / 2 - view.x) / view.scale, y: (entry.size.height / 2 - view.y) / view.scale };
+    show(centreOn(centre, 1, entry.size));
+  };
+  const button = (label, text, onclick) => h('button', {
+    type: 'button', class: 'secondary zoom-button', title: label, 'aria-label': label, onclick: () => { if (ready()) onclick(); },
+  }, text);
+
+  const wrapper = h('div', {
+    class: 'schema-zoom', tabindex: 0, role: 'region', 'aria-label': t('ui.zoom.region'),
+    onkeydown: (e) => {
+      if (!ready() || e.ctrlKey || e.metaKey || e.altKey) return;
+      const pan = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[e.key];
+      if (e.key === '+' || e.key === '=') zoom(ZOOM_STEP);
+      else if (e.key === '-' || e.key === '_') zoom(1 / ZOOM_STEP);
+      else if (e.key === '0') fit();
+      else if (e.key === '1') actual();
+      else if (pan && e.target === wrapper) show(panBy(entry.view, ...pan));
+      else return;
+      e.preventDefault();
+    },
+  },
+  schema,
+  h('div', { class: 'zoom-controls' },
+    button(t('ui.zoom.in'), '+', () => zoom(ZOOM_STEP)),
+    button(t('ui.zoom.out'), '−', () => zoom(1 / ZOOM_STEP)),
+    button(t('ui.zoom.fit'), t('ui.zoom.fitShort'), fit),
+    button(t('ui.zoom.actual'), '100%', actual),
+    percent));
+
+  if (entry.view) show(entry.view, { fitted: entry.fitted });
+  const point = (e) => {
+    const r = schema.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  schema.addEventListener('wheel', (e) => {
+    if (!ready()) return;
+    e.preventDefault();
+    const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    zoom(Math.exp(-delta * 0.0015), point(e));
+  }, { passive: false });
+
+  // Dragging pans; a drag does not count as a click on the item under the pointer. Two fingers
+  // pinch to zoom around their midpoint.
+  const pointers = new Map();
+  let dragged = false;
+  let pinch = null;
+  schema.addEventListener('pointerdown', (e) => {
+    if (!ready() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    pointers.set(e.pointerId, point(e));
+    if (pointers.size === 1) dragged = false;
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { distance: Math.hypot(a.x - b.x, a.y - b.y) };
+    }
+  });
+  schema.addEventListener('pointermove', (e) => {
+    const last = pointers.get(e.pointerId);
+    if (!last) return;
+    const now = point(e);
+    if (pinch && pointers.size === 2) {
+      pointers.set(e.pointerId, now);
+      const [a, b] = [...pointers.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch.distance > 0) zoom(distance / pinch.distance, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      pinch.distance = distance;
+      dragged = true;
+      return;
+    }
+    if (!dragged && Math.hypot(now.x - last.x, now.y - last.y) < 4) return;
+    if (!dragged) {
+      schema.setPointerCapture(e.pointerId);
+      schema.classList.add('panning');
+    }
+    dragged = true;
+    show(panBy(entry.view, now.x - last.x, now.y - last.y));
+    pointers.set(e.pointerId, now);
+  });
+  const release = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 0) schema.classList.remove('panning');
+  };
+  schema.addEventListener('pointerup', release);
+  schema.addEventListener('pointercancel', release);
+  schema.addEventListener('click', (e) => {
+    if (!dragged) return;
+    dragged = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+
+  // The size is known once the schema is on the page; a fitted schema fits again on resize.
+  let pendingFocus = focus;
+  const observer = new ResizeObserver(() => {
+    if (!wrapper.isConnected) { observer.disconnect(); return; }
+    const width = schema.clientWidth;
+    const height = schema.clientHeight;
+    if (!(width > 0 && height > 0)) return;
+    const previous = entry.size;
+    const changed = !previous || previous.width !== width || previous.height !== height;
+    entry.size = { width, height };
+    if (!entry.view || (entry.fitted && changed)) fit();
+    else if (changed) {
+      // The panel changed size (e.g. the side panel widened): keep what was in the middle there.
+      const { view } = entry;
+      const centre = { x: (previous.width / 2 - view.x) / view.scale, y: (previous.height / 2 - view.y) / view.scale };
+      show(centreOn(centre, view.scale, entry.size));
+    } else show(entry.view, { fitted: entry.fitted });
+    if (pendingFocus) {
+      const box = itemBox(layout, pendingFocus);
+      pendingFocus = null;
+      if (box) show(focusView(entry.view, box, entry.size, limits()));
+    }
+  });
+  observer.observe(schema);
+  return wrapper;
 }
 
 // Shape per kind and type; labelY puts the tag clear of the shape.

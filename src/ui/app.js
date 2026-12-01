@@ -16,7 +16,7 @@ import { formatBytes, formatDateTime } from '../core/format.js';
 import { autoNumberedOf, generateLototo, labelsOf, sideDescriptionsOf } from '../core/lototo.js';
 import { lototoCard, warningCount } from '../core/lototo-card.js';
 import { formatIssue, renderLototoMarkdown } from '../core/lototo-render.js';
-import { itemsOf } from '../core/model.js';
+import { NODE_COLLECTIONS, itemsOf } from '../core/model.js';
 import {
   ProjectFileError, checkProjectData, hasDrawingData, parseProjectFile, projectFileName, serializeProject,
 } from '../core/project-file.js';
@@ -24,7 +24,7 @@ import { outputReadiness } from '../core/readiness.js';
 import { SUPPORTED_LANGUAGES, createTranslator, pickLanguage } from '../i18n/i18n.js';
 import { renderCheckView } from './check-view.js';
 import { PROJECT_META, renderDetails, renderEditor } from './details.js';
-import { highlightFrom, renderDiagram, renderLegend } from './diagram.js';
+import { highlightFrom, renderDiagram, renderLegend, resetSchemaViews } from './diagram.js';
 import { renderDocuments } from './documents.js';
 import { h } from './dom.js';
 import { renderFindings } from './findings-view.js';
@@ -60,6 +60,8 @@ const state = {
   panel: 'findings',
   collection: 'equipment',
   selected: null,
+  // Item the schema zooms to once (display only, never stored).
+  schemaFocus: null,
   editing: null,
   checkView: 'schema',
   drawingId: null,
@@ -683,7 +685,7 @@ function editInPanel(collection, id, focus = null) {
   state.step = 'check';
   state.panel = 'details';
   state.collection = collection;
-  if (id) state.selected = id;
+  if (id) Object.assign(state, { selected: id, schemaFocus: id });
   state.editing = { ...editorFor(collection, id), focus };
   render();
 }
@@ -716,9 +718,11 @@ function removeItem(collection, id) {
   }
 }
 
-function selectItem(collection, id) {
+// From a finding or the register (not from the schema itself), the schema zooms to the item.
+function selectItem(collection, id, { focus = true } = {}) {
   state.collection = collection;
   state.selected = id;
+  if (focus) state.schemaFocus = id;
   state.panel = 'details';
   state.editing = null;
   render();
@@ -736,6 +740,7 @@ function replaceProject(project) {
   state.selected = null;
   state.editing = null;
   state.checkView = 'schema';
+  resetSchemaViews();
   setProject(project, { force });
   return true;
 }
@@ -868,7 +873,10 @@ function checkStep(t, labels, ready) {
       current: shown?.id ?? null,
       onChoose: (id) => { state.drawingId = id; render(); },
     },
-    schema: renderDiagram({ project: state.project, t, labels, highlight, selected: state.selected, onSelect: selectItem }),
+    schema: renderDiagram({
+      project: state.project, t, labels, highlight, selected: state.selected, onSelect: (collection, id) => selectItem(collection, id, { focus: false }),
+      viewKey: 'check', focus: takeSchemaFocus(),
+    }),
     legend: renderLegend({ t, highlight }),
     viewer: shown ? drawingViewer(shown.file, drawingUrl(shown.file), t) : null,
     panel: state.panel,
@@ -877,7 +885,7 @@ function checkStep(t, labels, ready) {
       ? renderDetails({
         project: state.project, t, labels, collection: state.collection, selected: state.selected, editor,
         onSelectCollection: (collection) => { state.collection = collection; state.editing = null; render(); },
-        onSelectItem: (collection, id) => { state.selected = id; render(); },
+        onSelectItem: (collection, id) => { state.selected = id; state.schemaFocus = id; render(); },
         onAdd: (collection) => editInPanel(collection, null),
         onEdit: editInPanel,
         onDelete: removeItem,
@@ -891,7 +899,8 @@ function checkStep(t, labels, ready) {
         findings: findings(), t, labels, sideDescriptions: sideDescriptionsOf(state.project), autoNumbered: autoNumberedOf(state.project),
         imports: itemsOf(state.project, 'drawings').filter((d) => d.dexpi)
           .map((d) => ({ id: d.id, number: labels[d.id] ?? d.id, name: d.dexpi.file.name, notes: d.dexpi.notes })),
-        onFix: applyFix, onSelect: selectItem,
+        onFix: applyFix, onSelect: selectItem, onShow: showInSchema,
+        drawn: drawnIds(state.project),
       }),
     canContinue: ready?.lototo.ready === true,
     onNext: () => go('lototo'),
@@ -922,7 +931,7 @@ function lototoStep(t, labels) {
   return renderChooseEquipment({
     t, labels, findings: result, project: state.project, target, outputLanguage, making: state.lototo.making,
     schema: renderDiagram({
-      project: state.project, t, labels, highlight, selected: target,
+      project: state.project, t, labels, highlight, selected: target, viewKey: 'lototo',
       pickable: new Set(result.equipment.map((e) => e.id)),
       onSelect: (collection, id) => { if (collection === 'equipment') pick(id); },
     }),
@@ -932,8 +941,33 @@ function lototoStep(t, labels) {
   });
 }
 
+// "Toon in schema" at a finding: the schema zooms and pans to the item and rings it; the
+// findings stay in view.
+function showInSchema(id) {
+  state.selected = id;
+  state.schemaFocus = id;
+  render();
+}
+
+// Ids drawn in the schema (nodes and lines), for "Toon in schema".
+function drawnIds(project) {
+  return new Set([...Object.keys(NODE_COLLECTIONS).flatMap((c) => itemsOf(project, c)), ...itemsOf(project, 'lines')].map((i) => i.id));
+}
+
+// The item to zoom to, once; a drain, vent or instrument is not drawn, so the schema goes to
+// what it is attached to.
+function takeSchemaFocus() {
+  const id = state.schemaFocus;
+  state.schemaFocus = null;
+  return findItem(state.project, id)?.item.attachedTo ?? id;
+}
+
+let renderedStep = null;
 function render() {
   try {
+    // A schema opens fitted each time its step is opened (the zoom is display only).
+    if (state.step !== renderedStep) resetSchemaViews();
+    renderedStep = state.step;
     const t = ui();
     const labels = labelsOf(state.project);
     const ready = readiness();

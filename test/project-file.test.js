@@ -71,10 +71,10 @@ test('a project file that does not match the schema is refused, listing the prob
   assert.equal(params.more, 0);
   const t = createTranslator({ messages: messages.nl, glossary, language: 'nl' });
   const texts = params.issues.map((i) => formatIssue(i, { labels: {} }, t).message);
-  assert.ok(texts.includes('Het projectbestand voldoet niet aan het schema: /valves/0/colour (additionalProperties).'), texts.join(' | '));
-  assert.ok(texts.includes('Het projectbestand voldoet niet aan het schema: /lines (type).'), texts.join(' | '));
+  assert.ok(texts.includes('Het projectbestand is niet geldig bij /valves/0/colour: een gegeven dat hier niet thuishoort. Het bestand is beschadigd of met een ander programma gemaakt.'), texts.join(' | '));
+  assert.ok(texts.includes('Het projectbestand is niet geldig bij /lines: verkeerde soort waarde (bv. tekst in plaats van een lijst). Het bestand is beschadigd of met een ander programma gemaakt.'), texts.join(' | '));
   const root = refusal(() => checkProjectData({ schemaVersion: 1 }, schema)).params.issues[0];
-  assert.match(formatIssue(root, { labels: {} }, t).message, /schema: \/[a-z]+ \(required\)\.$/);
+  assert.match(formatIssue(root, { labels: {} }, t).message, /geldig bij \/[a-z]+: een verplicht gegeven ontbreekt\./);
 
   const many = loadExample();
   for (const valve of many.valves) valve.colour = 'red';

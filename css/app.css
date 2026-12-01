@@ -211,7 +211,13 @@ main.pid-entry { flex-direction: column; }
 ul.counts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; font-size: 0.88rem; }
 ul.counts li { padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--surface-2); }
 .schema-area { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
-.schema-area > svg.schema { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; }
+.schema-area > .schema-zoom { flex: 1 1 auto; min-height: 0; position: relative; display: flex; }
+.schema-zoom > svg.schema { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; touch-action: none; user-select: none; }
+.schema-zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.schema-zoom:not(.ready) svg.schema .viewport { visibility: hidden; }
+.zoom-controls { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; align-items: center; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 12%); }
+.zoom-controls .zoom-button { min-width: 2rem; padding: 2px 8px; font-size: 0.9rem; line-height: 1.4; }
+.zoom-percent { min-width: 3.2em; text-align: right; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; padding-right: 2px; }
 .schema-area.drawing { border: 0; background: none; gap: 0.4rem; }
 .schema-area.drawing > .viewer { flex: 1 1 auto; }
 .empty-schema { margin: auto; }
@@ -454,6 +460,16 @@ svg.schema .node:focus-visible { outline: none; }
 svg.schema .node:focus-visible circle.ring, svg.schema .node:focus-visible > :nth-child(2) { stroke: var(--accent); }
 svg.schema text.tag { font-size: 11px; fill: var(--text); stroke: none; }
 svg.schema text.tag.strong { font-weight: 700; font-size: 12px; }
+svg.schema.panning, svg.schema.panning .pipe, svg.schema.panning .node { cursor: grabbing; }
+/* The LOTOTO markings keep their width at every zoom level. */
+svg.schema .pipe.envelope .pipe-line, svg.schema .pipe.selected .pipe-line,
+svg.schema .node.envelope rect, svg.schema .node.envelope path, svg.schema .node.envelope circle:not(.ring) { vector-effect: non-scaling-stroke; }
+/* Far out the tags are hidden (too small to read); isolation points get a marker that grows
+   so that it never disappears (src/ui/viewport.js markerScale). */
+svg.schema.far text.tag { display: none; }
+svg.schema .node .point-mark { display: none; }
+svg.schema.zoomed-out .node .point-mark { display: inline; }
+svg.schema .node.point .point-mark circle.mark { fill: none; stroke: var(--point); stroke-width: 3; vector-effect: non-scaling-stroke; }
 
 
 /* DEXPI import (step 7): preview dialog, import report, convert button. */
