@@ -21,8 +21,11 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
 - 2026-12-01: de vier punten "ter bevestiging (beperkingen)" beoordeeld door de gebruiker (zie de keuzes
   van stap 9); punt 2 aangepast (zijdemelding noemt de zijden van het apparaat), punt 4 met gemarkeerde
   testgegevens; app-versie 0.5.0.
+- 2026-12-01: praktijktest A klaar: DEXPI C01 aangevuld tot een bruikbare P&ID met een script
+  (`test/fixtures/completed/`); alle vijf LOTOTO's bruikbaar; review-LOTOTO's in `review/`. Geen
+  wijziging aan de app (versie blijft 0.5.0). Nog niet in de nulmeting (wacht op akkoord).
 
-**Klaar** (alles gecommit en gepusht naar `main`, 614 tests groen, browsercontrole gedaan)
+**Klaar** (alles gecommit en gepusht naar `main`, 620 tests groen, browsercontrole gedaan)
 - Stap 1–4: schema, validatie, graaf, isolatie-algoritme met alle beslissingen 1–11, LOTOTO-document,
   NL/EN, Markdown-export.
 - Stap 5 (5a–5d): drie schermen (Documenten, Controleren, LOTOTO maken), P&ID toevoegen met
@@ -42,14 +45,20 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
   schema springt naar het onderdeel bij een bevinding of herstelknop, meldingen in operatortaal.
 - Faalvarianten M1…M48 en F1…F8 (`test/helpers/variants.js`).
 - Regressie-nulmeting: invoer- en uitvoerkenmerk van 333 LOTOTO's (`test/lototo-baseline.test.js`).
+- Praktijktest A: C01 aangevuld (`test/fixtures/completed/c01-completion.js`), vijf bruikbare
+  LOTOTO's als Markdown in `test/fixtures/completed/review/` (`test/completed-c01.test.js`).
 
 **Volgende stappen** (volgorde besloten door de gebruiker, 2026-10-26; bijgewerkt 2026-12-01)
-1. **Praktijktest met een echte P&ID** — de volgende stap.
-2. **Daarna HMB-laag** (massa- en energiebalans: druk, temperatuur, medium per leiding). Plan
+1. **Beoordeling van de review-LOTOTO's** van praktijktest A door de gebruiker (als operator), en
+   oordeel over "Ter bevestiging (praktijktest A)" en de "Bevindingen (praktijktest A)".
+2. **Praktijktest met een echte P&ID** (deel B).
+3. **Daarna HMB-laag** (massa- en energiebalans: druk, temperatuur, medium per leiding). Plan
    voorleggen: invoerformaat, koppeling aan leidingen, massabalanscontrole, en wat dit voor de
    LOTOTO betekent (bv. double block & bleed, afkoelen, restdruk).
 
 **Open punten**
+- De lijsten "Ter bevestiging (praktijktest A)" en "Bevindingen (praktijktest A)" hieronder wachten op
+  het oordeel van de gebruiker.
 - Bekende beperkingen:
   - Vendorexports in DEXPI 1.2 hebben vaak lege `<Connection>`-elementen: veel open einden, die
     de gebruiker met de hand moet aanvullen.
@@ -58,6 +67,71 @@ Lees bij hervatten eerst deze sectie; details per stap staan onder "Bouwvolgorde
     (`/lototo-app`) is een doorverwijzing van GitHub Pages en werkt offline niet.
 - Zie ook "Later (na de MVP)" onderaan, o.a. de optionele AI-koppeling, de projectinstelling
   "handkleppen hebben geen eigen tag", DEXPI opnieuw importeren, meerdere projecten per browser.
+
+## Ter bevestiging (praktijktest A)
+Keuzes bij het aanvullen van C01 (`test/fixtures/completed/c01-completion.js`, elke wijziging met reden);
+alles fictief en gemarkeerd "TEST – fictief aangevuld". Gebouwd met de voorzichtigste optie.
+1. **Het aangevulde project is NIET in de nulmeting opgenomen** (vaste regel: alleen na akkoord). Voorstel:
+   opnemen als eigen geval (`completed C01`, vijf LOTOTO's), in een eigen commit. Ook niet getest: dat de
+   bestanden in `review/` gelijk zijn aan de huidige uitvoer (dat zou een tweede nulmeting zijn); ze worden
+   gemaakt met `node test/fixtures/completed/review.js`.
+2. **Tank T4750 met twee chambers**: alle vier leidingen en TICSA4750.03 op Chamber-1; Chamber-2 krijgt een
+   eigen aftap en vent (eigen sectie). DEXPI zegt niet wat de chambers zijn (beide DN 20000, ontwerpdruk 0,1
+   en 0,05 bar). **Alternatief:** de zijden weghalen (tank als één ruimte), of een andere verdeling.
+3. **Dertien handafsluiters toegevoegd** (C01 heeft geen afsluiters bij de off-page-aansluitingen en rond de
+   regelkleppen): zuig- en persafsluiter P4711, blokafsluiters vóór en na HV4750.01 en PV4712.02, vóór en
+   na SV 104.01, afvoer naar X-002, koelwateraanvoer en -retour bij H1007 en H1008. Zonder deze is elke
+   LOTOTO onbruikbaar (open eind off-page) of omvat hij de hele installatie. **Alternatief:** alleen
+   afsluiters bij de off-page-aansluitingen (dan grenzen over meerdere apparaten).
+4. **Veiligheidsklep SV 104.01**: blokafsluiter vóór én na (normaal vergrendeld open, CSO), zodat de
+   PSV-leiding in geen enkele grens een eigen sectie wordt. **Alternatief:** één afsluiter plus aftap en vent
+   op het stuk tussen PSV en afsluiter. Let op bevinding 3.
+5. **Instrumentafsluiters V-005 (naar PI4712.01) en V-007 (naar PICSA4712.02)** blijven isolatiepunten: de
+   LOTOTO sluit en vergrendelt ze, de meters vallen buiten de grens (`W_NO_PRESSURE_GAUGE` in elke sectie).
+   Niet omgezet en niet verplaatst (de app verplaatst niets uit zichzelf). **Alternatief:** het instrument op
+   het T-stuk zetten en de aftak verwijderen (wijzigt de DEXPI-topologie). Zie bevinding 1.
+6. **Aftappen naar open riool, vents naar atmosfeer**: medium onbekend (geen HMB). **Alternatief:** gesloten
+   afvoer (dan per sectie een vent naar atmosfeer verplicht, beslissing 10).
+7. **Chamber-2 van H1007 en H1008 = koelwater**, de vier onbekende aansluitingen off-page (koelwaternet).
+   Gekozen omdat TV4750.03 open faalt (koeling). **Alternatief:** battery-limit, of een ander medium.
+8. **Tekeninggegevens**: revisie R2.2 blijft zoals in het DEXPI-bestand; as-built door "TEST – fictief
+   aangevuld"; revisiedatum en as-built op 01-12-2026 (een datumveld kan geen markering dragen).
+9. **Niet aangevuld** (niet nodig voor bruikbaarheid): tags van T-stukken (warning "niet-getagd T-stuk" in de
+   LOTOTO's van P4712 en H1008), terugslagklep V-002 en de blindflenzen (in geen grens). Kleptypen uit
+   DEXPI en instrumentplaatsen niet bevestigd (veldcontroles).
+10. **Actuatorlucht ook voor HV4750.01 en PV4712.02** (gevraagd), hoewel ze in geen grens liggen; voor
+    TV4750.03 nodig (FO binnen de grens van H1008).
+
+## Bevindingen (praktijktest A)
+Wat opviel tijdens het aanvullen; nog niets voor gebouwd.
+1. **Instrumentafsluiter wordt isolatiepunt** (veiligheid/bruikbaarheid): een manometer achter zijn
+   afsluiter (DEXPI: klep + blindflens met instrument) maakt van die afsluiter een isolatiepunt; de LOTOTO
+   sluit hem en de meter valt buiten de grens. Gevolg: in geen enkele sectie een drukmeter, de druk-try-out
+   steunt alleen op "vent open zonder uitstroming". Er is geen manier om "instrumentafsluiter, open laten"
+   vast te leggen. Het sluiten van de afsluiter van PICSA4712.02 (regeling/alarm) kan bovendien een regeling
+   of interlock beïnvloeden; de app waarschuwt daar niet voor.
+2. **Geen "afsluiter in een leiding invoegen"**: in de editor zijn dat drie handelingen (klep toevoegen,
+   leidingeinde omzetten, nieuwe leiding met de juiste zijde). Hier dertien keer nodig.
+3. **Blokafsluiter van een veiligheidsklep als isolatiepunt, zonder waarschuwing** (veiligheid): in de LOTOTO
+   van T4750 wordt HV4712.04 (na SV 104.01, normaal CSO) gesloten, terwijl de perszijde van P4712, die de PSV
+   beveiligt, in die LOTOTO niet geïsoleerd is: de overdrukbeveiliging valt weg. De app kent geen normale
+   stand (LO/LC/CSO) en meldt dit niet. Ook ontbreekt bij een CSO-klep de stap "verzegeling verbreken met
+   toestemming".
+4. **Volgorde van sluiten**: isolatiepunten staan op volgorde van tag, niet in een proceslogische volgorde
+   (bv. persafsluiter vóór zuigafsluiter, PSV-blokafsluiter apart).
+5. **Zijden heten "Chamber 1 / Chamber 2"** (uit DEXPI): voor een operator betekenisloos; er is geen
+   eenvoudige manier om ze "proceszijde / koelwaterzijde" te noemen.
+6. **Delen van een leidingnummer**: een sectie noemt "47123" ook als alleen het stuk na HV4750.12 erin
+   ligt; alleen de grenzen ("tussen …") maken duidelijk welk stuk.
+7. **"(automatisch nummer, niet op de tekening)"** staat bij elk niet-getagd T-stuk telkens opnieuw, ook
+   meermaals per melding en in de sectietabel: lastig leesbaar.
+8. **Schema**: terminal, leiding en T-stuk hebben geen omschrijving; fictieve gegevens zijn daar alleen via
+   "sluit aan op" (terminal) te markeren.
+9. **Zijde kiezen per leiding**: vijf keer "Zijde kiezen" voor dezelfde tank; geen manier om alle
+   aansluitingen van een apparaat in één keer een zijde te geven.
+10. **Medium onbekend**: de keuze open/gesloten afvoer voor aftappen is zonder HMB willekeurig.
+11. **Geraakte instrumenten**: in de LOTOTO van T4750 staat TICSA4750.03, maar niet dat die TV4750.03 op
+    H1008 regelt (buiten de grens); zonder interlock-/regelkringlaag kan de app dat niet weten.
 
 **Werkomgeving**
 - Er wordt op twee laptops gewerkt: begin elke sessie met `git pull`.
@@ -720,6 +794,21 @@ Wijzigen alleen na expliciet akkoord van de gebruiker.
       De markering veranderde de kenmerken van de 45 ingelezen DEXPI-voorbeelden (alleen door de testgegevens;
       met de oude testgegevens bleef de nulmeting gelijk); ververst in 0.5.0 **zonder expliciet akkoord** (zie
       "Regressie-nulmeting": achteraf aangetoond dat het verschil alleen uit de testgegevens komt).
+
+10. Praktijktest A (klaar; besluit gebruiker 2026-12-01). Keuzes:
+   - Voorbeeld: 1.3 C01 (de DEXPI-referentie; ook basis van de 2.0-kruiscontrole), geschikt bevonden.
+   - **Aanvullen met een script, nooit met de hand**: `test/fixtures/completed/c01-completion.js` neemt het
+     ingelezen project en past een lijst wijzigingen toe (elk met reden) via `src/core/edit.js` en
+     `src/core/branch.js` ("Omzetten naar aftap/vent" voor V-004). Alles fictief, gemarkeerd
+     "TEST – fictief aangevuld" in de omschrijving (terminal: "sluit aan op"; tekening: as-built door).
+     Bron, licentie (CC BY 4.0) en samenvatting van de wijzigingen in `test/fixtures/completed/README.md`.
+   - Resultaat: alle vijf LOTOTO's bruikbaar (H1007, H1008, P4711, P4712, T4750), alleen warnings;
+     `review/LOTOTO-<apparaat>.md` in het Nederlands met vaste tijd (`node test/fixtures/completed/review.js`).
+   - `test/completed-c01.test.js`: geen fouten, elke LOTOTO bruikbaar met stappen en secties, alles wat is
+     toegevoegd gemarkeerd, kleptypen uit DEXPI niet bevestigd, reproduceerbaar, het ingelezen project
+     onveranderd. Niet in de nulmeting en de reviewbestanden niet vergeleken (zie "Ter bevestiging").
+   - Browsercontrole: het aangevulde project geopend in de app, LOTOTO P4712 gereed, kaart met hetzelfde
+     uitvoerkenmerk als het reviewbestand.
 
 ## Regressie-nulmeting (vaste regel, besluit gebruiker 2026-12-01)
 - `test/lototo-baseline.test.js` rekent bij elke `npm test` het invoer- en uitvoerkenmerk opnieuw uit van
