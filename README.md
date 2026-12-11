@@ -1,4 +1,4 @@
-# LOTOTO generator
+# LOTOTO-app
 
 Open-source web app that generates **draft LOTOTO** (Lock Out, Tag Out, Try Out) procedures
 from the process documentation of an installation. The P&ID is required; the heat and mass
@@ -6,7 +6,9 @@ balance, HAZOP, alarm list, cause & effect matrix and SFC are optional and make 
 complete. Any process company can enter its own installation. Every LOTOTO ends with a mandatory
 Try Out, signed off per check.
 
-> **Status:** early development. Nothing is usable yet.
+> **Status:** in development (in ontwikkeling). Not for use on a real installation yet.
+
+Website: https://operatorandai.github.io/lototo-app/
 
 ## Disclaimer
 
@@ -116,6 +118,8 @@ The official DEXPI example files used as test data are in [`test/fixtures/dexpi/
 The data model is defined in [`schema/project.schema.json`](schema/project.schema.json).
 A sample unit (V-101 → P-101 → E-101) is in [`examples/unit-101.json`](examples/unit-101.json).
 
-## License
+## Author and license
 
-[MIT](LICENSE)
+Made by Wouter de Weerd. Released under the [MIT License](LICENSE), copyright (c) 2026
+Wouter de Weerd. The DEXPI example files in `test/fixtures/dexpi/` keep their own license
+(CC BY 4.0).
